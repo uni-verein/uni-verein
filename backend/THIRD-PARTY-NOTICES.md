@@ -1,6 +1,6 @@
 # Third-Party Notices (Backend)
 
-Generated automatically on 2026-11-20
+Generated automatically on 2026-12-02
 
 | Package | Version | License |
 |---------|---------|---------|
@@ -22,20 +22,20 @@ Generated automatically on 2026-11-20
 | Konscious.Security.Cryptography.Blake2 | 1.1.1 | MIT |
 | MailKit | 5.0.0 | MIT |
 | Markdig | 1.6.0 | BSD-2-Clause |
-| Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.14 | MIT |
-| Microsoft.AspNetCore.Connections.Abstractions | 10.0.14 | MIT |
+| Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.15 | MIT |
+| Microsoft.AspNetCore.Connections.Abstractions | 10.0.15 | MIT |
 | Microsoft.AspNetCore.Hosting.Abstractions | 2.3.14 |  |
 | Microsoft.AspNetCore.Hosting.Server.Abstractions | 2.3.13 |  |
 | Microsoft.AspNetCore.Http.Abstractions | 2.3.13 |  |
-| Microsoft.AspNetCore.Http.Connections.Client | 10.0.14 | MIT |
-| Microsoft.AspNetCore.Http.Connections.Common | 10.0.14 | MIT |
+| Microsoft.AspNetCore.Http.Connections.Client | 10.0.15 | MIT |
+| Microsoft.AspNetCore.Http.Connections.Common | 10.0.15 | MIT |
 | Microsoft.AspNetCore.Http.Features | 2.3.12 |  |
-| Microsoft.AspNetCore.Mvc.Testing | 10.0.14 | MIT |
-| Microsoft.AspNetCore.SignalR.Client | 10.0.14 | MIT |
-| Microsoft.AspNetCore.SignalR.Client.Core | 10.0.14 | MIT |
-| Microsoft.AspNetCore.SignalR.Common | 10.0.14 | MIT |
-| Microsoft.AspNetCore.SignalR.Protocols.Json | 10.0.14 | MIT |
-| Microsoft.AspNetCore.TestHost | 10.0.14 | MIT |
+| Microsoft.AspNetCore.Mvc.Testing | 10.0.15 | MIT |
+| Microsoft.AspNetCore.SignalR.Client | 10.0.15 | MIT |
+| Microsoft.AspNetCore.SignalR.Client.Core | 10.0.15 | MIT |
+| Microsoft.AspNetCore.SignalR.Common | 10.0.15 | MIT |
+| Microsoft.AspNetCore.SignalR.Protocols.Json | 10.0.15 | MIT |
+| Microsoft.AspNetCore.TestHost | 10.0.15 | MIT |
 | Microsoft.Bcl.AsyncInterfaces | 8.0.0 | MIT |
 | Microsoft.Bcl.Cryptography | 10.0.2 | MIT |
 | Microsoft.Bcl.HashCode | 1.1.1 | MIT |
@@ -49,46 +49,46 @@ Generated automatically on 2026-11-20
 | Microsoft.CodeAnalysis.Workspaces.Common | 5.0.0 | MIT |
 | Microsoft.CodeAnalysis.Workspaces.MSBuild | 5.0.0 | MIT |
 | Microsoft.CodeCoverage | 18.12.0 | MIT |
-| Microsoft.Data.Sqlite.Core | 10.0.14 | MIT |
-| Microsoft.EntityFrameworkCore | 10.0.14 | MIT |
-| Microsoft.EntityFrameworkCore.Abstractions | 10.0.14 | MIT |
-| Microsoft.EntityFrameworkCore.Analyzers | 10.0.14 | MIT |
-| Microsoft.EntityFrameworkCore.Design | 10.0.14 | MIT |
-| Microsoft.EntityFrameworkCore.Relational | 10.0.14 | MIT |
-| Microsoft.EntityFrameworkCore.Sqlite | 10.0.14 | MIT |
-| Microsoft.EntityFrameworkCore.Sqlite.Core | 10.0.14 | MIT |
-| Microsoft.Extensions.Caching.Abstractions | 10.0.14 | MIT |
-| Microsoft.Extensions.Caching.Memory | 10.0.14 | MIT |
+| Microsoft.Data.Sqlite.Core | 10.0.15 | MIT |
+| Microsoft.EntityFrameworkCore | 10.0.15 | MIT |
+| Microsoft.EntityFrameworkCore.Abstractions | 10.0.15 | MIT |
+| Microsoft.EntityFrameworkCore.Analyzers | 10.0.15 | MIT |
+| Microsoft.EntityFrameworkCore.Design | 10.0.15 | MIT |
+| Microsoft.EntityFrameworkCore.Relational | 10.0.15 | MIT |
+| Microsoft.EntityFrameworkCore.Sqlite | 10.0.15 | MIT |
+| Microsoft.EntityFrameworkCore.Sqlite.Core | 10.0.15 | MIT |
+| Microsoft.Extensions.Caching.Abstractions | 10.0.15 | MIT |
+| Microsoft.Extensions.Caching.Memory | 10.0.15 | MIT |
 | Microsoft.Extensions.Configuration | 11.0.0 | MIT |
-| Microsoft.Extensions.Configuration.Abstractions | 10.0.14 | MIT |
+| Microsoft.Extensions.Configuration.Abstractions | 10.0.15 | MIT |
 | Microsoft.Extensions.Configuration.Binder | 11.0.0 | MIT |
-| Microsoft.Extensions.Configuration.CommandLine | 10.0.14 | MIT |
-| Microsoft.Extensions.Configuration.EnvironmentVariables | 10.0.14 | MIT |
-| Microsoft.Extensions.Configuration.FileExtensions | 10.0.14 | MIT |
-| Microsoft.Extensions.Configuration.Json | 10.0.14 | MIT |
-| Microsoft.Extensions.Configuration.UserSecrets | 10.0.14 | MIT |
-| Microsoft.Extensions.DependencyInjection | 10.0.14 | MIT |
+| Microsoft.Extensions.Configuration.CommandLine | 10.0.15 | MIT |
+| Microsoft.Extensions.Configuration.EnvironmentVariables | 10.0.15 | MIT |
+| Microsoft.Extensions.Configuration.FileExtensions | 10.0.15 | MIT |
+| Microsoft.Extensions.Configuration.Json | 10.0.15 | MIT |
+| Microsoft.Extensions.Configuration.UserSecrets | 10.0.15 | MIT |
+| Microsoft.Extensions.DependencyInjection | 10.0.15 | MIT |
 | Microsoft.Extensions.DependencyInjection.Abstractions | 8.0.0 | MIT |
-| Microsoft.Extensions.DependencyModel | 10.0.14 | MIT |
-| Microsoft.Extensions.Diagnostics | 10.0.14 | MIT |
+| Microsoft.Extensions.DependencyModel | 10.0.15 | MIT |
+| Microsoft.Extensions.Diagnostics | 10.0.15 | MIT |
 | Microsoft.Extensions.Diagnostics.Abstractions | 11.0.0 | MIT |
-| Microsoft.Extensions.Features | 10.0.14 | MIT |
+| Microsoft.Extensions.Features | 10.0.15 | MIT |
 | Microsoft.Extensions.FileProviders.Abstractions | 11.0.0 | MIT |
-| Microsoft.Extensions.FileProviders.Physical | 10.0.14 | MIT |
-| Microsoft.Extensions.FileSystemGlobbing | 10.0.14 | MIT |
-| Microsoft.Extensions.Hosting | 10.0.14 | MIT |
+| Microsoft.Extensions.FileProviders.Physical | 10.0.15 | MIT |
+| Microsoft.Extensions.FileSystemGlobbing | 10.0.15 | MIT |
+| Microsoft.Extensions.Hosting | 10.0.15 | MIT |
 | Microsoft.Extensions.Hosting.Abstractions | 11.0.0 | MIT |
-| Microsoft.Extensions.Logging | 10.0.14 | MIT |
+| Microsoft.Extensions.Logging | 10.0.15 | MIT |
 | Microsoft.Extensions.Logging.Abstractions | 8.0.0 | MIT |
-| Microsoft.Extensions.Logging.Configuration | 10.0.14 | MIT |
-| Microsoft.Extensions.Logging.Console | 10.0.14 | MIT |
-| Microsoft.Extensions.Logging.Debug | 10.0.14 | MIT |
-| Microsoft.Extensions.Logging.EventLog | 10.0.14 | MIT |
-| Microsoft.Extensions.Logging.EventSource | 10.0.14 | MIT |
-| Microsoft.Extensions.Options | 10.0.14 | MIT |
-| Microsoft.Extensions.Options.ConfigurationExtensions | 10.0.14 | MIT |
-| Microsoft.Extensions.Primitives | 10.0.14 | MIT |
-| Microsoft.Extensions.TimeProvider.Testing | 10.11.0 | MIT |
+| Microsoft.Extensions.Logging.Configuration | 10.0.15 | MIT |
+| Microsoft.Extensions.Logging.Console | 10.0.15 | MIT |
+| Microsoft.Extensions.Logging.Debug | 10.0.15 | MIT |
+| Microsoft.Extensions.Logging.EventLog | 10.0.15 | MIT |
+| Microsoft.Extensions.Logging.EventSource | 10.0.15 | MIT |
+| Microsoft.Extensions.Options | 10.0.15 | MIT |
+| Microsoft.Extensions.Options.ConfigurationExtensions | 10.0.15 | MIT |
+| Microsoft.Extensions.Primitives | 10.0.15 | MIT |
+| Microsoft.Extensions.TimeProvider.Testing | 10.11.1 | MIT |
 | Microsoft.IO.Redist | 6.0.1 | MIT |
 | Microsoft.IdentityModel.Abstractions | 8.19.2 | MIT |
 | Microsoft.IdentityModel.JsonWebTokens | 8.19.2 | MIT |
@@ -110,8 +110,8 @@ Generated automatically on 2026-11-20
 | NETStandard.Library | 1.6.1 | MS-EULA |
 | Newtonsoft.Json | 13.0.3 | MIT |
 | NodaTime | 3.2.2 | Apache-2.0 |
-| Npgsql | 10.0.3 | PostgreSQL |
-| Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.3 | PostgreSQL |
+| Npgsql | 10.0.4 | PostgreSQL |
+| Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.4 | PostgreSQL |
 | Otp.NET | 1.4.1 | LICENSE.txt |
 | Portable.System.DateTimeOnly | 9.0.0 | MIT |
 | QuestPDF | 2026.9.2 | LICENSE.md |
@@ -177,7 +177,7 @@ Generated automatically on 2026-11-20
 | System.IO.FileSystem | 4.3.0 | MS-EULA |
 | System.IO.FileSystem.Primitives | 4.3.0 | MS-EULA |
 | System.IO.Packaging | 8.0.1 | MIT |
-| System.IO.Pipelines | 10.0.14 | MIT |
+| System.IO.Pipelines | 10.0.15 | MIT |
 | System.IO.UnmanagedMemoryStream | 4.3.0 | MS-EULA |
 | System.IdentityModel.Tokens.Jwt | 8.19.2 | MIT |
 | System.Linq | 4.3.0 | MS-EULA |
@@ -186,7 +186,7 @@ Generated automatically on 2026-11-20
 | System.Memory | 4.5.4 | MIT |
 | System.Net.Http | 4.3.0 | MS-EULA |
 | System.Net.Primitives | 4.3.0 | MS-EULA |
-| System.Net.ServerSentEvents | 10.0.14 | MIT |
+| System.Net.ServerSentEvents | 10.0.15 | MIT |
 | System.Net.Sockets | 4.3.0 | MS-EULA |
 | System.Numerics.Vectors | 4.5.0 | MIT |
 | System.ObjectModel | 4.3.0 | MS-EULA |
@@ -217,7 +217,7 @@ Generated automatically on 2026-11-20
 | System.Security.Cryptography.Csp | 4.3.0 | MS-EULA |
 | System.Security.Cryptography.Encoding | 4.3.0 | MS-EULA |
 | System.Security.Cryptography.OpenSsl | 4.3.0 | MS-EULA |
-| System.Security.Cryptography.Pkcs | 10.0.14 | MIT |
+| System.Security.Cryptography.Pkcs | 10.0.15 | MIT |
 | System.Security.Cryptography.Primitives | 4.3.0 | MS-EULA |
 | System.Security.Cryptography.X509Certificates | 4.3.0 | MS-EULA |
 | System.Security.Principal | 4.3.0 | MS-EULA |
