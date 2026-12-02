@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+- Raised the `package.json` overrides of the transitive frontend dependencies `minimatch` (to ^11.0.10) and `glob` (to ^14.0.7) and refreshed `package-lock.json`, to close the advisories reported by Dependabot and `npm audit` for both packages.
+
 ## [1.11.1] UV-75, UV-76, UV-77, UV-78
 
 ### Changed
