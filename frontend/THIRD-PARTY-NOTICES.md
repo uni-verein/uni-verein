@@ -1,6 +1,6 @@
 # Third-Party Notices (Frontend)
 
-Generated automatically on 2026-11-20
+Generated automatically on 2026-12-02
 
 | Package | Version | License |
 |---------|---------|---------|
@@ -141,7 +141,7 @@ Generated automatically on 2026-11-20
 | @img/sharp-libvips-linuxmusl-x64@1.3.4 | - | LGPL-3.0-or-later |
 | @img/sharp-linux-x64@0.35.5 | - | Apache-2.0 |
 | @img/sharp-linuxmusl-x64@0.35.5 | - | Apache-2.0 |
-| @isaacs/nonrecursive-glob-match@1.0.3 | - | BlueOak-1.0.0 |
+| @isaacs/nonrecursive-glob-match@1.1.0 | - | BlueOak-1.0.0 |
 | @jridgewell/gen-mapping@0.3.13 | - | MIT |
 | @jridgewell/remapping@2.3.5 | - | MIT |
 | @jridgewell/resolve-uri@3.1.2 | - | MIT |
@@ -291,7 +291,7 @@ Generated automatically on 2026-11-20
 | convert-source-map@2.0.0 | - | MIT |
 | core-js-compat@3.51.0 | - | MIT |
 | cosmiconfig@7.1.0 | - | MIT |
-| cross-spawn@7.0.6 | - | MIT |
+| cross-spawn@7.1.2 | - | MIT |
 | crypto-random-string@2.0.0 | - | MIT |
 | csstype@3.2.3 | - | MIT |
 | d3-array@3.2.5 | - | ISC |
@@ -377,7 +377,7 @@ Generated automatically on 2026-11-20
 | get-proto@1.0.1 | - | MIT |
 | get-symbol-description@1.1.0 | - | MIT |
 | glob-parent@6.0.2 | - | ISC |
-| glob@14.0.3 | - | BlueOak-1.0.0 |
+| glob@14.0.7 | - | BlueOak-1.0.0 |
 | globals@17.14.0 | - | MIT |
 | globalthis@1.0.4 | - | MIT |
 | gopd@1.2.0 | - | MIT |
@@ -397,7 +397,7 @@ Generated automatically on 2026-11-20
 | html-parse-stringify@4.0.1 | - | MIT |
 | i18n-iso-countries@7.14.0 | - | MIT |
 | i18next-browser-languagedetector@8.3.1 | - | MIT |
-| i18next@27.2.2 | - | MIT |
+| i18next@27.2.3 | - | MIT |
 | ico-endec@0.1.6 | - | MPL-2.0 |
 | idb-keyval@6.3.0 | - | Apache-2.0 |
 | idb@7.1.1 | - | ISC |
@@ -466,7 +466,7 @@ Generated automatically on 2026-11-20
 | lru-cache@5.1.1 | - | ISC |
 | magic-string@0.30.21 | - | MIT |
 | math-intrinsics@1.1.0 | - | MIT |
-| minimatch@11.0.4 | - | BlueOak-1.0.0 |
+| minimatch@11.0.10 | - | BlueOak-1.0.0 |
 | minipass@7.1.3 | - | BlueOak-1.0.0 |
 | ms@2.1.3 | - | MIT |
 | nanoid@3.3.20 | - | MIT |
@@ -583,7 +583,7 @@ Generated automatically on 2026-11-20
 | synckit@0.12.3 | - | MIT |
 | temp-dir@2.0.0 | - | MIT |
 | tempy@0.6.0 | - | MIT |
-| terser@5.51.2 | - | BSD-2-Clause |
+| terser@5.51.4 | - | BSD-2-Clause |
 | tesseract.js-core@7.0.0 | - | Apache-2.0 |
 | tesseract.js@7.0.0 | - | Apache-2.0 |
 | tinyglobby@0.2.17 | - | MIT |
@@ -645,7 +645,7 @@ Generated automatically on 2026-11-20
 | workbox-streams@7.4.1 | - | MIT |
 | workbox-sw@7.4.1 | - | MIT |
 | workbox-window@7.4.1 | - | MIT |
-| ws@7.5.13 | - | MIT |
+| ws@7.5.14 | - | MIT |
 | yallist@3.1.1 | - | ISC |
 | yaml@1.10.3 | - | ISC |
 | yocto-queue@0.1.0 | - | MIT |
