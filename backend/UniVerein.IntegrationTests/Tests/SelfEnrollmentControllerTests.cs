@@ -117,7 +117,7 @@ public class SelfEnrollmentControllerTests : IntegrationTestBase
         result.ShouldNotBeNull();
         result.Enabled.ShouldBeTrue();
         result.MemberCategories.ShouldNotBeEmpty();
-        result.MemberCategories.ShouldContain(c => c.Id == Guid.Parse(Program.MemberCategoriesAlumni));
+        result.MemberCategories.ShouldContain(c => c.Id == Guid.Parse(TestCategoryIds.Alumni));
     }
 
     // ---------------------------------------------------------------
@@ -371,7 +371,7 @@ public class SelfEnrollmentControllerTests : IntegrationTestBase
           "motivation": "Studiere Informatik.",
           "iban": "{{Guid.NewGuid():N}}",
           "bic": "DEUTDEDEXXX",
-          "memberCategoryId": "{{Program.MemberCategoriesAlumni}}",
+          "memberCategoryId": "{{TestCategoryIds.Alumni}}",
           "entryDate": "2020-01-01T00:00:00Z",
           "taskWithinTheClub": "CHAIRMAN"
         }
@@ -531,7 +531,7 @@ public class SelfEnrollmentControllerTests : IntegrationTestBase
         // Arrange
         await CreateSelfEnrollmentConfigEntity(true);
         HttpClient client = CreateClient();
-        Guid categoryId = Guid.Parse(Program.MemberCategoriesAlumni);
+        Guid categoryId = Guid.Parse(TestCategoryIds.Alumni);
         string email = $"tamper2_{Guid.NewGuid()}@test.de";
 
         string json = $$"""
@@ -970,7 +970,7 @@ public class SelfEnrollmentControllerTests : IntegrationTestBase
             BulkMail = BulkMail.ALLOWED,
             StartOfStudies = DateTimeOffset.UtcNow,
             TaskWithinTheClub = TaskWithinTheClub.MEMBER,
-            MemberCategoryId = Guid.Parse(Program.MemberCategoriesAlumni),
+            MemberCategoryId = Guid.Parse(TestCategoryIds.Alumni),
             IBAN_Encrypted = _cryptoService.Encrypt(iban),
             IBAN_Hash = _cryptoService.Hash(iban),
             Bic_Encrypted = _cryptoService.Encrypt("DEUTDEDE123"),
@@ -1012,7 +1012,7 @@ public class SelfEnrollmentControllerTests : IntegrationTestBase
             BulkMail = BulkMail.ALLOWED,
             StartOfStudies = DateTimeOffset.UtcNow,
             MotivationEncrypted = _cryptoService.Encrypt("Studiere Informatik, möchte mich engagieren."),
-            MemberCategoryId = Guid.Parse(Program.MemberCategoriesAlumni)
+            MemberCategoryId = Guid.Parse(TestCategoryIds.Alumni)
         };
 
         await WithDbContext(async db =>

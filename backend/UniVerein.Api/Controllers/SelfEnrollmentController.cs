@@ -29,21 +29,21 @@ public class SelfEnrollmentController : ControllerBase
 {
     private const int MaxRequestSizeBytes = 32 * 1024;
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly PendingSelfEnrollmentService _pendingSelfEnrollmentService;
     private readonly ReferenceDataService _referenceDataService;
 
-    public SelfEnrollmentController(AppDbContext db, PendingSelfEnrollmentService pendingSelfEnrollmentService,
+    public SelfEnrollmentController(TenantRepository repo, PendingSelfEnrollmentService pendingSelfEnrollmentService,
         ReferenceDataService referenceDataService)
     {
-        _db = db;
+        _repo = repo;
         _pendingSelfEnrollmentService = pendingSelfEnrollmentService;
         _referenceDataService = referenceDataService;
     }
 
     private async Task<EnrollFormSettingsEntity?> GetEnabledSettingsAsync()
     {
-        EnrollFormSettingsEntity? settings = await _db.EnrollFormSettings.FirstOrDefaultAsync();
+        EnrollFormSettingsEntity? settings = await _repo.Query<EnrollFormSettingsEntity>().FirstOrDefaultAsync();
 
         return settings is { SelfEnrollmentEnabled: true } ? settings : null;
     }
@@ -100,7 +100,7 @@ public class SelfEnrollmentController : ControllerBase
                 moreInfo: "Self-enrollment is currently not enabled for this club."));
         }
 
-        WebPageConfigEntity? config = await _db.WebPageConfigs.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        WebPageConfigEntity? config = await _repo.Query<WebPageConfigEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
         if (string.IsNullOrEmpty(config?.PublicBaseUrl))
         {
             Log.Error(

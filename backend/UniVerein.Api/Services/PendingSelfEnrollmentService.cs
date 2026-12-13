@@ -21,7 +21,7 @@ public class PendingSelfEnrollmentService
 {
     private static readonly TimeSpan ConfirmationTokenLifetime = TimeSpan.FromHours(48);
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CryptoService _crypto;
     private readonly MemberService _memberService;
     private readonly MailService _mailService;
@@ -29,11 +29,11 @@ public class PendingSelfEnrollmentService
     private readonly AuditService _auditService;
     private readonly TimeProvider _timeProvider;
 
-    public PendingSelfEnrollmentService(AppDbContext db, CryptoService crypto, MemberService memberService,
+    public PendingSelfEnrollmentService(TenantRepository repo, CryptoService crypto, MemberService memberService,
         MailService mailService, SelfEnrollmentNotificationService notificationService, AuditService auditService,
         TimeProvider timeProvider)
     {
-        _db = db;
+        _repo = repo;
         _crypto = crypto;
         _memberService = memberService;
         _mailService = mailService;
@@ -46,19 +46,19 @@ public class PendingSelfEnrollmentService
     public async Task<PendingSelfEnrollmentSubmitResult> SubmitAsync(SelfEnrollmentRequest request, string submittedIp,
         string confirmBaseUrl)
     {
-        await using IDbContextTransaction transaction = await _db.Database.BeginTransactionAsync();
-        await _db.AcquireMemberRegistryLockAsync();
+        await using IDbContextTransaction transaction = await _repo.BeginTransactionAsync();
+        await _repo.AcquireMemberRegistryLockAsync();
 
         string emailHash = _crypto.Hash(request.Email);
         string ibanHash = _crypto.Hash(request.IBAN);
         bool ibanGiven = !string.IsNullOrWhiteSpace(request.IBAN);
 
-        bool memberExists = await _db.Members
+        bool memberExists = await _repo.Query<MemberEntity>()
             .AnyAsync(x => x.EmailHash == emailHash || (ibanGiven && x.IBAN_Hash == ibanHash));
         if (memberExists)
             return PendingSelfEnrollmentSubmitResult.Failure(MemberCreationStatus.DUPLICATE_CONFLICT);
 
-        bool pendingExists = await _db.PendingSelfEnrollments.AnyAsync(x =>
+        bool pendingExists = await _repo.Query<PendingSelfEnrollmentEntity>().AnyAsync(x =>
             (x.Status == PendingSelfEnrollmentStatus.AWAITING_EMAIL_CONFIRMATION ||
              x.Status == PendingSelfEnrollmentStatus.PENDING) &&
             (x.EmailHash == emailHash || (ibanGiven && x.IBAN_Hash == ibanHash)));
@@ -103,8 +103,8 @@ public class PendingSelfEnrollmentService
             ContributionPlan = null
         };
 
-        await _db.PendingSelfEnrollments.AddAsync(pending);
-        await _db.SaveChangesAsync();
+        _repo.Add(pending);
+        await _repo.SaveChangesAsync();
         await transaction.CommitAsync();
 
         Log.Information("PendingSelfEnrollmentService: SubmitAsync -> Pending self-enrollment {PendingId} created, awaiting email confirmation.",
@@ -119,7 +119,7 @@ public class PendingSelfEnrollmentService
         string tokenHash = _crypto.Hash(token);
         DateTimeOffset now = _timeProvider.GetUtcNow();
 
-        PendingSelfEnrollmentEntity? pending = await _db.PendingSelfEnrollments.FirstOrDefaultAsync(x =>
+        PendingSelfEnrollmentEntity? pending = await _repo.Query<PendingSelfEnrollmentEntity>().FirstOrDefaultAsync(x =>
             x.Status == PendingSelfEnrollmentStatus.AWAITING_EMAIL_CONFIRMATION &&
             x.ConfirmationTokenHash == tokenHash &&
             x.ConfirmationTokenExpiresAt > now);
@@ -129,8 +129,8 @@ public class PendingSelfEnrollmentService
 
         pending.Status = PendingSelfEnrollmentStatus.PENDING;
         pending.ConfirmedAt = now;
-        _db.Update(pending);
-        await _db.SaveChangesAsync();
+        _repo.Update(pending);
+        await _repo.SaveChangesAsync();
         Log.Information("PendingSelfEnrollmentService: ConfirmAsync -> Pending self-enrollment {PendingId} confirmed by email.", pending.Id);
 
         try
@@ -148,7 +148,7 @@ public class PendingSelfEnrollmentService
 
     public async Task<PendingSelfEnrollmentApprovalResult> ApproveAsync(Guid id)
     {
-        PendingSelfEnrollmentEntity? pending = await _db.PendingSelfEnrollments
+        PendingSelfEnrollmentEntity? pending = await _repo.Query<PendingSelfEnrollmentEntity>()
             .FirstOrDefaultAsync(x => x.Id == id && x.Status == PendingSelfEnrollmentStatus.PENDING);
         if (pending == null)
             return new PendingSelfEnrollmentApprovalResult(PendingSelfEnrollmentActionStatus.NOT_FOUND);
@@ -156,15 +156,15 @@ public class PendingSelfEnrollmentService
         if (pending.MemberCategoryId == null)
             return new PendingSelfEnrollmentApprovalResult(PendingSelfEnrollmentActionStatus.MEMBER_CATEGORY_NOT_SET);
 
-        await using IDbContextTransaction transaction = await _db.Database.BeginTransactionAsync();
+        await using IDbContextTransaction transaction = await _repo.BeginTransactionAsync();
 
-        int claimed = await _db.PendingSelfEnrollments
+        int claimed = await _repo.Query<PendingSelfEnrollmentEntity>()
             .Where(x => x.Id == id && x.Status == PendingSelfEnrollmentStatus.PENDING)
             .ExecuteDeleteAsync();
         if (claimed == 0)
             return new PendingSelfEnrollmentApprovalResult(PendingSelfEnrollmentActionStatus.NOT_FOUND);
 
-        _db.Entry(pending).State = EntityState.Detached;
+        _repo.Detach(pending);
 
         MemberCreationResult result = await _memberService.CreateMemberAsync(new MemberCreationInput
         {
@@ -213,7 +213,7 @@ public class PendingSelfEnrollmentService
 
     public async Task<PendingSelfEnrollmentActionStatus> RejectAsync(Guid id, string? reason)
     {
-        PendingSelfEnrollmentEntity? pending = await _db.PendingSelfEnrollments
+        PendingSelfEnrollmentEntity? pending = await _repo.Query<PendingSelfEnrollmentEntity>()
             .FirstOrDefaultAsync(x => x.Id == id && x.Status == PendingSelfEnrollmentStatus.PENDING);
         if (pending == null)
             return PendingSelfEnrollmentActionStatus.NOT_FOUND;
@@ -226,15 +226,15 @@ public class PendingSelfEnrollmentService
             Reason = reason
         });
 
-        _db.PendingSelfEnrollments.Remove(pending);
-        await _db.ForceSaveChangesAsync();
+        _repo.Remove(pending);
+        await _repo.ForceSaveChangesAsync();
 
         return PendingSelfEnrollmentActionStatus.SUCCESS;
     }
 
     public async Task<PendingSelfEnrollmentEntity?> GetByIdAsync(Guid id)
     {
-        return await _db.PendingSelfEnrollments
+        return await _repo.Query<PendingSelfEnrollmentEntity>()
             .Include(x => x.MemberCategory)
             .Include(x => x.ContributionPlan)
             .FirstOrDefaultAsync(x => x.Id == id && x.Status == PendingSelfEnrollmentStatus.PENDING);
@@ -242,7 +242,7 @@ public class PendingSelfEnrollmentService
 
     public async Task<PendingSelfEnrollmentUpdateResult> UpdateAsync(Guid id, PendingSelfEnrollmentUpdateRequest request)
     {
-        PendingSelfEnrollmentEntity? pending = await _db.PendingSelfEnrollments
+        PendingSelfEnrollmentEntity? pending = await _repo.Query<PendingSelfEnrollmentEntity>()
             .Include(x => x.MemberCategory)
             .Include(x => x.ContributionPlan)
             .FirstOrDefaultAsync(x => x.Id == id && x.Status == PendingSelfEnrollmentStatus.PENDING);
@@ -255,12 +255,12 @@ public class PendingSelfEnrollmentService
             string? ibanHash = request.IBAN != null ? _crypto.Hash(request.IBAN) : pending.IBAN_Hash;
             bool ibanGiven = !string.IsNullOrWhiteSpace(request.IBAN != null ? request.IBAN : _crypto.Decrypt(pending.IBAN_Encrypted));
 
-            bool memberExists = await _db.Members
+            bool memberExists = await _repo.Query<MemberEntity>()
                 .AnyAsync(x => x.EmailHash == emailHash || (ibanGiven && x.IBAN_Hash == ibanHash));
             if (memberExists)
                 return new PendingSelfEnrollmentUpdateResult(PendingSelfEnrollmentActionStatus.DUPLICATE_CONFLICT);
 
-            bool pendingExists = await _db.PendingSelfEnrollments.AnyAsync(x =>
+            bool pendingExists = await _repo.Query<PendingSelfEnrollmentEntity>().AnyAsync(x =>
                 x.Id != id &&
                 (x.Status == PendingSelfEnrollmentStatus.AWAITING_EMAIL_CONFIRMATION ||
                  x.Status == PendingSelfEnrollmentStatus.PENDING) &&
@@ -272,7 +272,7 @@ public class PendingSelfEnrollmentService
         MemberCategoryEntity? memberCategory = null;
         if (request.MemberCategoryId != null)
         {
-            memberCategory = await _db.MemberCategories.FindAsync(request.MemberCategoryId);
+            memberCategory = await _repo.Query<MemberCategoryEntity>().FirstOrDefaultAsync(x => x.Id == request.MemberCategoryId);
             if (memberCategory == null)
                 return new PendingSelfEnrollmentUpdateResult(PendingSelfEnrollmentActionStatus.MEMBER_CATEGORY_NOT_FOUND);
         }
@@ -280,7 +280,7 @@ public class PendingSelfEnrollmentService
         ContributionPlanEntity? contributionPlan = null;
         if (request.ContributionPlanId != null)
         {
-            contributionPlan = await _db.ContributionPlans.FindAsync(request.ContributionPlanId);
+            contributionPlan = await _repo.Query<ContributionPlanEntity>().FirstOrDefaultAsync(x => x.Id == request.ContributionPlanId);
             if (contributionPlan == null)
                 return new PendingSelfEnrollmentUpdateResult(PendingSelfEnrollmentActionStatus.CONTRIBUTION_PLAN_NOT_FOUND);
         }
@@ -373,8 +373,8 @@ public class PendingSelfEnrollmentService
             pending.ContributionPlan = contributionPlan;
         }
 
-        _db.Update(pending);
-        await _db.SaveChangesAsync();
+        _repo.Update(pending);
+        await _repo.SaveChangesAsync();
 
         List<MemberAuditDeltaEntry> delta = PendingSelfEnrollmentAuditDelta.Compare(snapshot, pending, _crypto);
         if (delta.Count > 0)
@@ -505,7 +505,7 @@ public class PendingSelfEnrollmentService
     public async Task<int> CleanupExpiredAsync()
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        PendingSelfEnrollmentEntity[] expired = await _db.PendingSelfEnrollments
+        PendingSelfEnrollmentEntity[] expired = await _repo.Query<PendingSelfEnrollmentEntity>()
             .Where(x => x.Status == PendingSelfEnrollmentStatus.AWAITING_EMAIL_CONFIRMATION &&
                         x.ConfirmationTokenExpiresAt < now)
             .ToArrayAsync();
@@ -513,8 +513,8 @@ public class PendingSelfEnrollmentService
         if (expired.Length == 0)
             return 0;
 
-        _db.PendingSelfEnrollments.RemoveRange(expired);
-        await _db.ForceSaveChangesAsync();
+        _repo.RemoveRange(expired);
+        await _repo.ForceSaveChangesAsync();
 
         return expired.Length;
     }

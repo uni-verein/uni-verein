@@ -30,17 +30,17 @@ public class CalendarEventsController : ControllerBase
 {
     private static readonly TimeSpan MaxQueryRange = TimeSpan.FromDays(400);
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly AuditService _auditService;
     private readonly CalendarNotificationService _notificationService;
     private readonly TimeProvider _timeProvider;
     private readonly Guid _currentUserId;
     private readonly bool _isAdmin;
 
-    public CalendarEventsController(AppDbContext db, AuditService auditService,
+    public CalendarEventsController(TenantRepository repo, AuditService auditService,
         CalendarNotificationService notificationService, TimeProvider timeProvider, IHttpContextAccessor http)
     {
-        _db = db;
+        _repo = repo;
         _auditService = auditService;
         _notificationService = notificationService;
         _timeProvider = timeProvider;
@@ -65,7 +65,7 @@ public class CalendarEventsController : ControllerBase
                 moreInfo: $"'to' must be after 'from' and the range must not exceed {MaxQueryRange.TotalDays} days."));
         }
 
-        IQueryable<CalendarEventEntity> events = CalendarService.VisibleTo(_db.CalendarEvents, _currentUserId, _isAdmin)
+        IQueryable<CalendarEventEntity> events = CalendarService.VisibleTo(_repo.Query<CalendarEventEntity>(), _currentUserId, _isAdmin)
             .Include(e => e.Category)
             .Include(e => e.Participants)
             .Where(e => e.StartAt < to && e.SeriesEndAt > from);
@@ -123,13 +123,13 @@ public class CalendarEventsController : ControllerBase
         foreach (Guid userId in invitedUserIds.Append(_currentUserId))
             calendarEvent.Subscriptions.Add(new CalendarEventSubscriptionEntity { UserId = userId });
 
-        await _db.CalendarEvents.AddAsync(calendarEvent);
-        await _db.SaveChangesAsync();
+        _repo.Add(calendarEvent);
+        await _repo.SaveChangesAsync();
 
         await _auditService.LogAsync(AuditLogActions.CREATE, nameof(CalendarEventEntity), AuditData(calendarEvent));
         Log.Information($"CalendarEventsController: CreateAsync -> Calendar event {calendarEvent.Id} created.");
 
-        UserEntity? actor = await _db.Users.FindAsync(_currentUserId);
+        UserEntity? actor = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == _currentUserId);
         if (actor != null)
             await _notificationService.NotifyInvitedAsync(calendarEvent, actor, invitedUserIds,
                 [InvitationAttachment(calendarEvent)]);
@@ -179,7 +179,7 @@ public class CalendarEventsController : ControllerBase
 
         try
         {
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -190,7 +190,7 @@ public class CalendarEventsController : ControllerBase
         await _auditService.LogAsync(AuditLogActions.UPDATE, nameof(CalendarEventEntity), AuditData(calendarEvent));
         Log.Information($"CalendarEventsController: UpdateAsync -> Calendar event {id} updated.");
 
-        UserEntity? actor = await _db.Users.FindAsync(_currentUserId);
+        UserEntity? actor = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == _currentUserId);
         if (actor != null)
         {
             await _notificationService.NotifyInvitedAsync(calendarEvent, actor, invitedUserIds,
@@ -199,7 +199,7 @@ public class CalendarEventsController : ControllerBase
                 CalendarService.ChangedFields(before, calendarEvent), invitedUserIds);
         }
 
-        _db.ChangeTracker.Clear();
+        _repo.ClearChangeTracker();
         CalendarEventEntity updated = (await LoadEventAsync(id))!;
         return Ok(await ToResultAsync(updated));
     }
@@ -218,14 +218,14 @@ public class CalendarEventsController : ControllerBase
 
         List<Guid> subscriberIds = await _notificationService.SubscriberIdsAsync(calendarEvent);
 
-        _db.Remove(calendarEvent);
-        await _db.SaveChangesAsync();
+        _repo.Remove(calendarEvent);
+        await _repo.SaveChangesAsync();
 
         await _auditService.LogAsync(AuditLogActions.SOFT_DELETE, nameof(CalendarEventEntity),
             AuditData(calendarEvent));
         Log.Information($"CalendarEventsController: DeleteAsync -> Calendar event {id} deleted.");
 
-        UserEntity? actor = await _db.Users.FindAsync(_currentUserId);
+        UserEntity? actor = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == _currentUserId);
         if (actor != null)
             await _notificationService.NotifyDeletedAsync(calendarEvent, actor, subscriberIds);
 
@@ -259,7 +259,7 @@ public class CalendarEventsController : ControllerBase
 
         try
         {
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -270,7 +270,7 @@ public class CalendarEventsController : ControllerBase
         Log.Information("CalendarEventsController: AddExceptionAsync -> Occurrence {OccurrenceStart:O} of calendar event {EventId} removed by {ActorId}.",
             occurrenceStart, id, _currentUserId);
 
-        UserEntity? actor = await _db.Users.FindAsync(_currentUserId);
+        UserEntity? actor = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == _currentUserId);
         if (actor != null)
             await _notificationService.NotifyChangedAsync(calendarEvent, actor,
                 CalendarService.ChangedFields(before, calendarEvent), []);
@@ -294,11 +294,11 @@ public class CalendarEventsController : ControllerBase
         if (participant.RsvpStatus != request.Status)
         {
             participant.RsvpStatus = request.Status;
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
             Log.Information("CalendarEventsController: RsvpAsync -> User {UserId} replied {Status} to calendar event {EventId}.",
                 _currentUserId, request.Status, id);
 
-            UserEntity? actor = await _db.Users.FindAsync(_currentUserId);
+            UserEntity? actor = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == _currentUserId);
             if (actor != null && request.Status != CalendarRsvpStatus.PENDING)
                 await _notificationService.NotifyRsvpAsync(calendarEvent, actor, request.Status);
         }
@@ -313,16 +313,16 @@ public class CalendarEventsController : ControllerBase
         if (calendarEvent == null || !CalendarService.CanView(calendarEvent, _currentUserId, _isAdmin))
             return EventNotFound(id);
 
-        bool subscribed = await _db.CalendarEventSubscriptions
+        bool subscribed = await _repo.Query<CalendarEventSubscriptionEntity>()
             .AnyAsync(s => s.EventId == id && s.UserId == _currentUserId);
         if (!subscribed)
         {
-            await _db.CalendarEventSubscriptions.AddAsync(new CalendarEventSubscriptionEntity
+            _repo.Add(new CalendarEventSubscriptionEntity
             {
                 EventId = id,
                 UserId = _currentUserId
             });
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
             Log.Information("CalendarEventsController: SubscribeAsync -> User {UserId} subscribed to calendar event {EventId}.",
                 _currentUserId, id);
         }
@@ -337,13 +337,13 @@ public class CalendarEventsController : ControllerBase
         if (calendarEvent == null || !CalendarService.CanView(calendarEvent, _currentUserId, _isAdmin))
             return EventNotFound(id);
 
-        List<CalendarEventSubscriptionEntity> subscriptions = await _db.CalendarEventSubscriptions
+        List<CalendarEventSubscriptionEntity> subscriptions = await _repo.Query<CalendarEventSubscriptionEntity>()
             .Where(s => s.EventId == id && s.UserId == _currentUserId)
             .ToListAsync();
         if (subscriptions.Count > 0)
         {
-            _db.RemoveRange(subscriptions);
-            await _db.SaveChangesAsync();
+            _repo.RemoveRange(subscriptions);
+            await _repo.SaveChangesAsync();
             Log.Information("CalendarEventsController: UnsubscribeAsync -> User {UserId} unsubscribed from calendar event {EventId}.",
                 _currentUserId, id);
         }
@@ -354,20 +354,20 @@ public class CalendarEventsController : ControllerBase
     private async Task SyncSubscriptionsAsync(Guid eventId, IReadOnlyCollection<Guid> invitedUserIds,
         IReadOnlyCollection<Guid> removedUserIds)
     {
-        List<CalendarEventSubscriptionEntity> existing = await _db.CalendarEventSubscriptions
+        List<CalendarEventSubscriptionEntity> existing = await _repo.Query<CalendarEventSubscriptionEntity>()
             .Where(s => s.EventId == eventId &&
                         (invitedUserIds.Contains(s.UserId) || removedUserIds.Contains(s.UserId)))
             .ToListAsync();
 
         foreach (Guid userId in invitedUserIds.Where(u => existing.All(s => s.UserId != u)))
-            _db.CalendarEventSubscriptions.Add(new CalendarEventSubscriptionEntity { EventId = eventId, UserId = userId });
+            _repo.Add(new CalendarEventSubscriptionEntity { EventId = eventId, UserId = userId });
 
-        _db.RemoveRange(existing.Where(s => removedUserIds.Contains(s.UserId)));
+        _repo.RemoveRange(existing.Where(s => removedUserIds.Contains(s.UserId)));
     }
 
     private async Task<CalendarEventEntity?> LoadEventAsync(Guid id)
     {
-        return await _db.CalendarEvents
+        return await _repo.Query<CalendarEventEntity>()
             .Include(e => e.Category)
             .Include(e => e.Participants)
             .AsSplitQuery()
@@ -381,12 +381,12 @@ public class CalendarEventsController : ControllerBase
         if (calendarEvent.LastModifiedByUserId is Guid modifiedBy)
             userIds.Add(modifiedBy);
 
-        Dictionary<Guid, string> usernames = await _db.Users
+        Dictionary<Guid, string> usernames = await _repo.Query<UserEntity>()
             .IgnoreQueryFilters(QueryFilter.SOFT_DELETE)
             .Where(u => userIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.Username);
 
-        bool isSubscribed = await _db.CalendarEventSubscriptions
+        bool isSubscribed = await _repo.Query<CalendarEventSubscriptionEntity>()
             .AnyAsync(s => s.EventId == calendarEvent.Id && s.UserId == _currentUserId);
 
         return CalendarService.ToResult(calendarEvent, _currentUserId, _isAdmin, usernames, isSubscribed);
@@ -432,7 +432,7 @@ public class CalendarEventsController : ControllerBase
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "Private calendar events cannot have participants."));
 
-        if (request.CategoryId is Guid categoryId && !await _db.CalendarCategories.AnyAsync(c => c.Id == categoryId))
+        if (request.CategoryId is Guid categoryId && !await _repo.Query<CalendarCategoryEntity>().AnyAsync(c => c.Id == categoryId))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: $"Calendar category {categoryId} does not exist."));
 
@@ -441,7 +441,7 @@ public class CalendarEventsController : ControllerBase
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "Each user can only be added once as participant."));
 
-        int existingUsers = await _db.Users.CountAsync(u => participantIds.Contains(u.Id));
+        int existingUsers = await _repo.Query<UserEntity>().CountAsync(u => participantIds.Contains(u.Id));
         if (existingUsers != participantIds.Count)
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "At least one participant does not exist."));
@@ -501,7 +501,7 @@ public class CalendarEventsController : ControllerBase
             else
             {
                 calendarEvent.Participants.Remove(participant);
-                _db.Remove(participant);
+                _repo.Remove(participant);
             }
         }
 

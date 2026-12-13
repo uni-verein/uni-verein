@@ -13,46 +13,46 @@ namespace UniVerein.Api.Services;
 
 public class MemberService
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CryptoService _crypto;
     private readonly AuditService _auditService;
 
-    public MemberService(AppDbContext db, CryptoService crypto, AuditService auditService)
+    public MemberService(TenantRepository repo, CryptoService crypto, AuditService auditService)
     {
-        _db = db;
+        _repo = repo;
         _crypto = crypto;
         _auditService = auditService;
     }
 
     public async Task<MemberCreationResult> CreateMemberAsync(MemberCreationInput input)
     {
-        await using IDbContextTransaction? ownTransaction = _db.Database.CurrentTransaction == null
-            ? await _db.Database.BeginTransactionAsync()
+        await using IDbContextTransaction? ownTransaction = !_repo.HasTransaction
+            ? await _repo.BeginTransactionAsync()
             : null;
-        await _db.AcquireMemberRegistryLockAsync();
+        await _repo.AcquireMemberRegistryLockAsync();
 
         string iban = _crypto.Hash(input.IBAN);
         string email = _crypto.Hash(input.Email);
         bool ibanGiven = !string.IsNullOrWhiteSpace(input.IBAN);
 
         bool memberExists =
-            await _db.Members.AnyAsync(x => (x.EmailHash == email) || (ibanGiven && x.IBAN_Hash == iban));
+            await _repo.Query<MemberEntity>().AnyAsync(x => (x.EmailHash == email) || (ibanGiven && x.IBAN_Hash == iban));
         if (memberExists)
             return MemberCreationResult.Failure(MemberCreationStatus.DUPLICATE_CONFLICT);
 
         ContributionPlanEntity? contributionPlan = null;
         if (input.ContributionPlanId != null)
         {
-            contributionPlan = await _db.ContributionPlans.FindAsync(input.ContributionPlanId);
+            contributionPlan = await _repo.Query<ContributionPlanEntity>().FirstOrDefaultAsync(x => x.Id == input.ContributionPlanId);
             if (contributionPlan == null)
                 return MemberCreationResult.Failure(MemberCreationStatus.CONTRIBUTION_PLAN_NOT_FOUND);
         }
 
-        MemberCategoryEntity? memberCategory = await _db.MemberCategories.FindAsync(input.MemberCategoryId);
+        MemberCategoryEntity? memberCategory = await _repo.Query<MemberCategoryEntity>().FirstOrDefaultAsync(x => x.Id == input.MemberCategoryId);
         if (memberCategory == null)
             return MemberCreationResult.Failure(MemberCreationStatus.MEMBER_CATEGORY_NOT_FOUND);
 
-        int maxMemberNumber = await _db.Members.Select(m => (int?)m.MemberNumber).MaxAsync() ?? 0;
+        int maxMemberNumber = await _repo.Query<MemberEntity>().Select(m => (int?)m.MemberNumber).MaxAsync() ?? 0;
         int newMemberNumber = maxMemberNumber + 1;
 
         MemberEntity member = new()
@@ -90,8 +90,8 @@ public class MemberService
             ContributionPlan = contributionPlan
         };
 
-        await _db.Members.AddAsync(member);
-        await _db.SaveChangesAsync();
+        _repo.Add(member);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.CREATE, nameof(MemberEntity), new MemberAudit
         {
             MemberId = member.Id,

@@ -26,16 +26,16 @@ namespace UniVerein.Api.Controllers;
 [DisabledInDemo]
 public class TwoFactorController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly TwoFactorService _twoFactor;
     private readonly AuditService _auditService;
     private readonly LoginAttemptTracker _attempts;
     private readonly JwtService _jwt;
 
-    public TwoFactorController(AppDbContext db, TwoFactorService twoFactor, AuditService auditService, LoginAttemptTracker attempts,
+    public TwoFactorController(TenantRepository repo, TwoFactorService twoFactor, AuditService auditService, LoginAttemptTracker attempts,
         JwtService jwt)
     {
-        _db = db;
+        _repo = repo;
         _twoFactor = twoFactor;
         _auditService = auditService;
         _attempts = attempts;
@@ -71,7 +71,7 @@ public class TwoFactorController : ControllerBase
         string secret = TwoFactorService.GenerateSecret();
         user.TotpSecret = _twoFactor.EncryptSecret(secret);
         user.TotpLastUsedStep = null;
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
 
         return Ok(new TwoFactorSetupApiResult
         {
@@ -106,7 +106,7 @@ public class TwoFactorController : ControllerBase
         user.TotpEnabled = true;
         user.TotpLastUsedStep = step;
         user.SessionVersion++;
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
         _jwt.IssueSession(HttpContext, user);
         ResetFailures(LoginAttemptScope.TwoFactorEnable, user);
 
@@ -160,7 +160,7 @@ public class TwoFactorController : ControllerBase
                 errorMessage: "Use the account settings to disable your own two-factor authentication.",
                 moreInfo: "Admins cannot reset their own two-factor authentication here."));
 
-        UserEntity? user = await _db.Users.FirstOrDefaultAsync(x => x.Id == id);
+        UserEntity? user = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (user == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "User not found.",
@@ -192,7 +192,7 @@ public class TwoFactorController : ControllerBase
         user.TotpSecret = null;
         user.TotpLastUsedStep = null;
         user.SessionVersion++;
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
         await _twoFactor.DeleteRecoveryCodesAsync(user.Id);
     }
 
@@ -222,6 +222,6 @@ public class TwoFactorController : ControllerBase
     private async Task<UserEntity?> GetCurrentUserAsync()
     {
         string? claim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return Guid.TryParse(claim, out Guid id) ? await _db.Users.FirstOrDefaultAsync(x => x.Id == id) : null;
+        return Guid.TryParse(claim, out Guid id) ? await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == id) : null;
     }
 }

@@ -27,14 +27,14 @@ public class TwoFactorService
     private readonly IConfiguration _config;
     private readonly CryptoService _crypto;
     private readonly TimeProvider _timeProvider;
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
 
-    public TwoFactorService(IConfiguration config, CryptoService crypto, TimeProvider timeProvider, AppDbContext db)
+    public TwoFactorService(IConfiguration config, CryptoService crypto, TimeProvider timeProvider, TenantRepository repo)
     {
         _config = config;
         _crypto = crypto;
         _timeProvider = timeProvider;
-        _db = db;
+        _repo = repo;
     }
 
     public static string GenerateSecret()
@@ -85,12 +85,12 @@ public class TwoFactorService
             plain.Add($"{raw[..4]}-{raw[4..8]}-{raw[8..]}");
         }
 
-        _db.UserRecoveryCodes.AddRange(plain.Select(code => new UserRecoveryCodeEntity
+        _repo.AddRange(plain.Select(code => new UserRecoveryCodeEntity
         {
             UserId = userId,
             CodeHash = HashRecoveryCode(code)
         }));
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
 
         return plain;
     }
@@ -102,7 +102,7 @@ public class TwoFactorService
 
         string hash = HashRecoveryCode(code);
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        int updated = await _db.UserRecoveryCodes
+        int updated = await _repo.Query<UserRecoveryCodeEntity>()
             .Where(x => x.UserId == userId && x.CodeHash == hash && x.UsedAt == null && x.DeletedAt == null)
             .ExecuteUpdateAsync(x => x.SetProperty(c => c.UsedAt, now));
 
@@ -111,7 +111,7 @@ public class TwoFactorService
 
     public async Task DeleteRecoveryCodesAsync(Guid userId)
     {
-        await _db.UserRecoveryCodes.Where(x => x.UserId == userId).ExecuteDeleteAsync();
+        await _repo.Query<UserRecoveryCodeEntity>().Where(x => x.UserId == userId).ExecuteDeleteAsync();
     }
 
     public string CreateChallenge(UserEntity user)

@@ -39,12 +39,13 @@ export async function authenticate(page: Page, token: string) {
 export class BackendClient {
   private adminToken: string | null = null;
 
+  // The ids of the default member categories differ per installation, so they are looked up by key in init().
   defaultMemberCategories = {
-    student: 'bbd21be1-4d05-437f-ae76-f65b66290438',
-    alumni: '67853de0-3d93-45ad-8aa4-a356441cdab9',
-    other: 'd0dd905b-a088-4dca-9b3a-4640ab66fadd',
-    all: '73a9b489-f31d-4517-8481-a040c5c13bde',
-    boardOfDirectors: '7da5c063-439b-4895-9e01-ee6e9e31d569',
+    student: '',
+    alumni: '',
+    other: '',
+    all: '',
+    boardOfDirectors: '',
   };
 
   async init() {
@@ -71,6 +72,31 @@ export class BackendClient {
     }
     const body = await res.json();
     this.adminToken = body.token ?? body.accessToken ?? body.jwt;
+    await ctx.dispose();
+    await this.loadDefaultMemberCategories();
+  }
+
+  private async loadDefaultMemberCategories() {
+    const ctx = await this.ctx();
+    const res = await ctx.get('/api/member-categories');
+    if (!res.ok()) {
+      throw new Error(`Member categories could not be loaded: ${res.status()} ${await res.text()}`);
+    }
+    const items: { id: string; category: string }[] = (await res.json()).items;
+    const idOf = (key: string) => {
+      const found = items.find((c) => c.category === key);
+      if (!found) {
+        throw new Error(`Default member category ${key} not found`);
+      }
+      return found.id;
+    };
+    this.defaultMemberCategories = {
+      student: idOf('STUDENT'),
+      alumni: idOf('ALUMNI'),
+      other: idOf('OTHER'),
+      all: idOf('ALL'),
+      boardOfDirectors: idOf('BOARD_OF_DIRECTORS'),
+    };
     await ctx.dispose();
   }
 

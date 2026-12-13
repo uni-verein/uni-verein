@@ -29,15 +29,15 @@ public class MailService
     // MailKit waits two minutes by default, which is too long for an admin who just typed a wrong host.
     private const int ConnectionCheckTimeoutMs = 15_000;
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CryptoService _crypto;
     private readonly IHubContext<EmailProgressHub> _hubContext;
     private readonly IImapClientWrapper _imapClient;
 
-    public MailService(AppDbContext db, CryptoService crypto, IHubContext<EmailProgressHub> hubContext,
+    public MailService(TenantRepository repo, CryptoService crypto, IHubContext<EmailProgressHub> hubContext,
         IImapClientWrapper? imapClient = null)
     {
-        _db = db;
+        _repo = repo;
         _crypto = crypto;
         _hubContext = hubContext;
         _imapClient = imapClient ?? new ImapClientWrapper();
@@ -45,7 +45,7 @@ public class MailService
 
     public async Task SendTestMailAsync(string email)
     {
-        MailSettingsEntity? mailSettings = await _db.MailSettings
+        MailSettingsEntity? mailSettings = await _repo.Query<MailSettingsEntity>()
             .FirstOrDefaultAsync(x => x.DeletedAt == null);
 
         if (mailSettings is not null)
@@ -69,7 +69,7 @@ public class MailService
     public async Task SendEmailWithBccOnlyAsync(List<Recipient> bccRecipients, EmailRequest request,
         string connectionId)
     {
-        MailSettingsEntity? mailSettings = await _db.MailSettings.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        MailSettingsEntity? mailSettings = await _repo.Query<MailSettingsEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
 
         if (mailSettings is null)
             throw new NotFoundHttpException(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
@@ -155,7 +155,7 @@ public class MailService
         string connectionId)
     {
         SendSummaryResult summary = new() { Total = recipients.Count };
-        MailSettingsEntity? mailSettings = await _db.MailSettings.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        MailSettingsEntity? mailSettings = await _repo.Query<MailSettingsEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
 
         if (mailSettings is null)
             throw new NotFoundHttpException(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
@@ -202,7 +202,7 @@ public class MailService
 
     public async Task<List<EmailResult>> SendBatchAsync(List<(Recipient Recipient, EmailRequest Request)> mails)
     {
-        MailSettingsEntity? mailSettings = await _db.MailSettings.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        MailSettingsEntity? mailSettings = await _repo.Query<MailSettingsEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
 
         if (mailSettings is null)
             throw new NotFoundHttpException(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,

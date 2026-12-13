@@ -1,24 +1,26 @@
+using UniVerein.DAL.Data;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using UniVerein.Api.ApiResults;
-using UniVerein.DAL.Data;
+using System;
+using UniVerein.DAL.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace UniVerein.Api.Services;
 
 public class ReferenceDataService
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
 
-    public ReferenceDataService(AppDbContext db)
+    public ReferenceDataService(TenantRepository repo)
     {
-        _db = db;
+        _repo = repo;
     }
 
     public async Task<List<MemberCategoryResult>> GetMemberCategoriesAsync()
     {
-        return await _db.MemberCategories.Select(c => new MemberCategoryResult()
+        return await _repo.Query<MemberCategoryEntity>().Select(c => new MemberCategoryResult()
         {
             Id = c.Id,
             Category = c.Category,
@@ -28,12 +30,30 @@ public class ReferenceDataService
 
     public async Task<List<ContributionPlanResult>> GetContributionPlansAsync()
     {
-        return await _db.ContributionPlans.Select(c => new ContributionPlanResult()
+        return await _repo.Query<ContributionPlanEntity>().Select(c => new ContributionPlanResult()
         {
             Id = c.Id,
             Name = c.Name,
             Amount = c.Amount,
             Interval = c.Interval
         }).ToListAsync();
+    }
+
+    public async Task<bool> IsAllCategoryAsync(Guid categoryId)
+    {
+        return await _repo.Query<MemberCategoryEntity>().AnyAsync(c => c.Id == categoryId && c.Category == MemberCategoryKeys.All);
+    }
+
+    public async Task<MemberCategoryEntity?> GetStudentCategoryAsync()
+    {
+        return await _repo.Query<MemberCategoryEntity>()
+            .Where(c => c.Category == MemberCategoryKeys.Student)
+            .OrderBy(c => c.CreatedAt)
+            .FirstOrDefaultAsync();
+    }
+
+    public async Task<ContributionPlanEntity?> GetDefaultContributionPlanAsync()
+    {
+        return await _repo.Query<ContributionPlanEntity>().FirstOrDefaultAsync(p => p.IsDefault);
     }
 }

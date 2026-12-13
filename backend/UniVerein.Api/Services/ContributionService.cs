@@ -12,12 +12,12 @@ namespace UniVerein.Api.Services;
 
 public class ContributionService
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly TimeProvider _timeProvider;
 
-    public ContributionService(AppDbContext db, TimeProvider timeProvider)
+    public ContributionService(TenantRepository repo, TimeProvider timeProvider)
     {
-        _db = db;
+        _repo = repo;
         _timeProvider = timeProvider;
     }
 
@@ -27,13 +27,13 @@ public class ContributionService
         if (today.Day != 1)
             return;
 
-        List<MemberEntity> members = _db.Members
+        List<MemberEntity> members = _repo.Query<MemberEntity>()
             .Include(m => m.ContributionPlan).Where(x => x.ContributionPlan != null && x.DeletedAt == null)
             .AsEnumerable()
             .Where(x => x.ExitDate == null || x.ExitDate > today)
             .ToList();
 
-        SepaExportEntity? export = await _db.SepaExports.Where(x => x.DeletedAt == null)
+        SepaExportEntity? export = await _repo.Query<SepaExportEntity>().Where(x => x.DeletedAt == null)
             .OrderByDescending(x => x.CreatedAt).FirstOrDefaultAsync();
         DateOnly createdAt = DateOnly.FromDateTime((export?.CreatedAt ?? DateTimeOffset.MinValue).DateTime);
         if (!members.Any() || createdAt == DateOnly.FromDateTime(today.DateTime))
@@ -47,7 +47,7 @@ public class ContributionService
             if (member.ContributionPlan!.Interval == Interval.YEARLY && !(today.Day == 1 && today.Month == 1))
                 continue;
 
-            await _db.Contributions.AddAsync(new ContributionEntity
+            _repo.Add(new ContributionEntity
             {
                 MemberId = member.Id,
                 MemberEntity = member,
@@ -71,8 +71,8 @@ public class ContributionService
             Count = count
         };
 
-        await _db.SepaExports.AddAsync(sepaExport);
-        await _db.SaveChangesAsync();
+        _repo.Add(sepaExport);
+        await _repo.SaveChangesAsync();
         Log.Information("ContributionService: GenerateDueContributions -> {Count} contributions with total {Amount} generated for SEPA export {ExportId}.",
             count, amount, exportId);
     }

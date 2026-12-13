@@ -187,11 +187,11 @@ public class MailControllerTests : IntegrationTestBase
         // Arrange
         HttpClient client = CreateClient(role);
         foreach (int index in Enumerable.Range(1, 5))
-            await CreateMemberEntity($"test{index}@test.de", category: Guid.Parse(Program.MemberCategoriesStudent));
-        await CreateMemberEntity($"test@test.de", category: Guid.Parse(Program.MemberCategoriesAlumni));
+            await CreateMemberEntity($"test{index}@test.de", category: Guid.Parse(TestCategoryIds.Student));
+        await CreateMemberEntity($"test@test.de", category: Guid.Parse(TestCategoryIds.Alumni));
         RecipientQuery recipientQuery = new()
         {
-            CategoryId = Guid.Parse(Program.MemberCategoriesAlumni)
+            CategoryId = Guid.Parse(TestCategoryIds.Alumni)
         };
 
         // Act
@@ -320,7 +320,7 @@ public class MailControllerTests : IntegrationTestBase
         await WithDbContext(async db =>
         {
             MemberEntity? entity = await db.Members.FindAsync(alumniAlice.Id);
-            entity!.MemberCategoryId = Guid.Parse(Program.MemberCategoriesAlumni);
+            entity!.MemberCategoryId = Guid.Parse(TestCategoryIds.Alumni);
             await db.SaveChangesAsync();
         });
         await CreateNamedMemberEntity("Alice", "Alumnus", "alice-student@test.de");
@@ -328,7 +328,7 @@ public class MailControllerTests : IntegrationTestBase
         RecipientQuery recipientQuery = new()
         {
             Name = "Alice",
-            CategoryId = Guid.Parse(Program.MemberCategoriesAlumni)
+            CategoryId = Guid.Parse(TestCategoryIds.Alumni)
         };
 
         // Act
@@ -935,18 +935,18 @@ public class MailControllerTests : IntegrationTestBase
     [InlineData(UserRole.USER, null)]
     [InlineData(UserRole.FINANCIAL_MANAGER, null)]
     [InlineData(UserRole.ADMIN, null)]
-    [InlineData(UserRole.USER, Program.MemberCategoriesStudent)]
-    [InlineData(UserRole.FINANCIAL_MANAGER, Program.MemberCategoriesStudent)]
-    [InlineData(UserRole.ADMIN, Program.MemberCategoriesStudent)]
-    [InlineData(UserRole.USER, Program.MemberCategoriesAll)]
-    [InlineData(UserRole.FINANCIAL_MANAGER, Program.MemberCategoriesAll)]
-    [InlineData(UserRole.ADMIN, Program.MemberCategoriesAll)]
+    [InlineData(UserRole.USER, TestCategoryIds.Student)]
+    [InlineData(UserRole.FINANCIAL_MANAGER, TestCategoryIds.Student)]
+    [InlineData(UserRole.ADMIN, TestCategoryIds.Student)]
+    [InlineData(UserRole.USER, TestCategoryIds.All)]
+    [InlineData(UserRole.FINANCIAL_MANAGER, TestCategoryIds.All)]
+    [InlineData(UserRole.ADMIN, TestCategoryIds.All)]
     public async Task SendMail_ReturnsOk(UserRole role, string? category)
     {
         HttpClient client = CreateClient(role);
         await CreateMailSettingsEntity(password: "test");
-        await CreateMemberEntity("test@test.de", category: Guid.Parse(Program.MemberCategoriesStudent));
-        await CreateMemberEntity("test2@test.de", category: Guid.Parse(Program.MemberCategoriesAlumni));
+        await CreateMemberEntity("test@test.de", category: Guid.Parse(TestCategoryIds.Student));
+        await CreateMemberEntity("test2@test.de", category: Guid.Parse(TestCategoryIds.Alumni));
         MailSendRequest request = new()
         {
             ConnectionId = "123456789",
@@ -965,7 +965,7 @@ public class MailControllerTests : IntegrationTestBase
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        if (category != Program.MemberCategoriesAll)
+        if (category != TestCategoryIds.All)
         {
             await WaitForMailsAsync(1);
             Assert.Single(_receivedMails);
@@ -986,7 +986,7 @@ public class MailControllerTests : IntegrationTestBase
     {
         HttpClient client = CreateClient(UserRole.USER);
         await CreateMailSettingsEntity(password: "test");
-        await CreateMemberEntity("test@test.de", category: Guid.Parse(Program.MemberCategoriesStudent));
+        await CreateMemberEntity("test@test.de", category: Guid.Parse(TestCategoryIds.Student));
         MailSendRequest request = new()
         {
             ConnectionId = "123456789",
@@ -1025,7 +1025,7 @@ public class MailControllerTests : IntegrationTestBase
     {
         HttpClient client = CreateClient(UserRole.ADMIN);
         await CreateMailSettingsEntity(password: "test");
-        await CreateMemberEntity("test@test.de", category: Guid.Parse(Program.MemberCategoriesStudent));
+        await CreateMemberEntity("test@test.de", category: Guid.Parse(TestCategoryIds.Student));
         string inlineImage = "data:image/png;base64," + Convert.ToBase64String(new byte[300_000]);
         MailSendRequest request = new()
         {
@@ -1062,9 +1062,9 @@ public class MailControllerTests : IntegrationTestBase
     {
         HttpClient client = CreateClient(UserRole.ADMIN);
         await CreateMailSettingsEntity(password: "test");
-        await CreateMemberEntity("test@test.de", category: Guid.Parse(Program.MemberCategoriesStudent));
-        await CreateMemberEntity("test2@test.de", category: Guid.Parse(Program.MemberCategoriesAlumni), deleted: true);
-        await CreateMemberEntity("test3@test.de", category: Guid.Parse(Program.MemberCategoriesAlumni),
+        await CreateMemberEntity("test@test.de", category: Guid.Parse(TestCategoryIds.Student));
+        await CreateMemberEntity("test2@test.de", category: Guid.Parse(TestCategoryIds.Alumni), deleted: true);
+        await CreateMemberEntity("test3@test.de", category: Guid.Parse(TestCategoryIds.Alumni),
             bulkMail: BulkMail.NOT_ALLOWED);
 
         MailSendRequest request = new()
@@ -1075,7 +1075,7 @@ public class MailControllerTests : IntegrationTestBase
                 Subject = "Test",
                 HtmlBody = "<h1>Test</h1>"
             },
-            CategoryId = Guid.Parse(Program.MemberCategoriesAll)
+            CategoryId = Guid.Parse(TestCategoryIds.All)
         };
 
         // Act
@@ -1093,7 +1093,7 @@ public class MailControllerTests : IntegrationTestBase
     {
         HttpClient client = CreateClient(UserRole.ADMIN);
         await CreateMailSettingsEntity(server: "test");
-        await CreateMemberEntity("test@test.de", category: Guid.Parse(Program.MemberCategoriesStudent));
+        await CreateMemberEntity("test@test.de", category: Guid.Parse(TestCategoryIds.Student));
 
         MailSendRequest request = new()
         {
@@ -1103,7 +1103,7 @@ public class MailControllerTests : IntegrationTestBase
                 Subject = "Test",
                 HtmlBody = "<h1>Test</h1>"
             },
-            CategoryId = Guid.Parse(Program.MemberCategoriesAll)
+            CategoryId = Guid.Parse(TestCategoryIds.All)
         };
 
         // Act
@@ -1126,7 +1126,7 @@ public class MailControllerTests : IntegrationTestBase
         await CreateMailSettingsEntity(password: "test");
         for (int i = 0; i < 151; i++)
         {
-            await CreateMemberEntity($"{i}_test@test.de", category: Guid.Parse(Program.MemberCategoriesStudent));
+            await CreateMemberEntity($"{i}_test@test.de", category: Guid.Parse(TestCategoryIds.Student));
         }
 
         MailSendRequest request = new()
@@ -1137,7 +1137,7 @@ public class MailControllerTests : IntegrationTestBase
                 Subject = "Test",
                 HtmlBody = "<h1>Test</h1>"
             },
-            CategoryId = Guid.Parse(Program.MemberCategoriesAll)
+            CategoryId = Guid.Parse(TestCategoryIds.All)
         };
 
         // Act
@@ -1262,7 +1262,7 @@ public class MailControllerTests : IntegrationTestBase
             City = "City",
             PostalCode = "1234",
             CountryCode = "DE",
-            MemberCategoryId = category ?? Guid.Parse(Program.MemberCategoriesStudent),
+            MemberCategoryId = category ?? Guid.Parse(TestCategoryIds.Student),
             DeletedAt = deleted == true ? DateTime.UtcNow : null,
             BulkMail = bulkMail ?? BulkMail.ALLOWED
         };
@@ -1289,7 +1289,7 @@ public class MailControllerTests : IntegrationTestBase
             City = "City",
             PostalCode = "1234",
             CountryCode = "DE",
-            MemberCategoryId = Guid.Parse(Program.MemberCategoriesStudent),
+            MemberCategoryId = Guid.Parse(TestCategoryIds.Student),
             BulkMail = BulkMail.ALLOWED
         };
 

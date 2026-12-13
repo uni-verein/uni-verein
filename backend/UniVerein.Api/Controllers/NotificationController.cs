@@ -23,15 +23,17 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class NotificationController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
+    private readonly GlobalRepository _globalRepo;
     private readonly IConfiguration _configuration;
     private readonly TimeProvider _timeProvider;
     private readonly Guid _currentUserId;
 
-    public NotificationController(AppDbContext db, IConfiguration configuration, TimeProvider timeProvider,
+    public NotificationController(TenantRepository repo, GlobalRepository globalRepo, IConfiguration configuration, TimeProvider timeProvider,
         IHttpContextAccessor http)
     {
-        _db = db;
+        _repo = repo;
+        _globalRepo = globalRepo;
         _configuration = configuration;
         _timeProvider = timeProvider;
 
@@ -42,7 +44,7 @@ public class NotificationController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<NotificationResults>> GetAllAsync([FromQuery] QueryBase query)
     {
-        IQueryable<NotificationEntity> own = _db.Notifications.Where(n => n.UserId == _currentUserId);
+        IQueryable<NotificationEntity> own = _repo.Query<NotificationEntity>().Where(n => n.UserId == _currentUserId);
 
         List<NotificationResult> items = await own
             .OrderByDescending(n => n.CreatedAt)
@@ -73,14 +75,14 @@ public class NotificationController : ControllerBase
     [HttpGet("unread-count")]
     public async Task<ActionResult<NotificationUnreadCountResult>> GetUnreadCountAsync()
     {
-        int unread = await _db.Notifications.CountAsync(n => n.UserId == _currentUserId && n.ReadAt == null);
+        int unread = await _repo.Query<NotificationEntity>().CountAsync(n => n.UserId == _currentUserId && n.ReadAt == null);
         return Ok(new NotificationUnreadCountResult { Unread = unread });
     }
 
     [HttpPost("{id}/read")]
     public async Task<IActionResult> MarkReadAsync([FromRoute] Guid id)
     {
-        NotificationEntity? notification = await _db.Notifications
+        NotificationEntity? notification = await _repo.Query<NotificationEntity>()
             .FirstOrDefaultAsync(n => n.Id == id && n.UserId == _currentUserId);
         if (notification == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(
@@ -89,14 +91,14 @@ public class NotificationController : ControllerBase
                 moreInfo: $"Notification with ID {id} not found."));
 
         notification.ReadAt ??= _timeProvider.GetUtcNow();
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
         return NoContent();
     }
 
     [HttpPost("read-all")]
     public async Task<IActionResult> MarkAllReadAsync()
     {
-        List<NotificationEntity> unread = await _db.Notifications
+        List<NotificationEntity> unread = await _repo.Query<NotificationEntity>()
             .Where(n => n.UserId == _currentUserId && n.ReadAt == null)
             .ToListAsync();
 
@@ -104,14 +106,14 @@ public class NotificationController : ControllerBase
         foreach (NotificationEntity notification in unread)
             notification.ReadAt = now;
 
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
         return NoContent();
     }
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteAsync([FromRoute] Guid id)
     {
-        NotificationEntity? notification = await _db.Notifications
+        NotificationEntity? notification = await _repo.Query<NotificationEntity>()
             .FirstOrDefaultAsync(n => n.Id == id && n.UserId == _currentUserId);
         if (notification == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(
@@ -119,20 +121,20 @@ public class NotificationController : ControllerBase
                 errorMessage: "Notification not found.",
                 moreInfo: $"Notification with ID {id} not found."));
 
-        _db.Remove(notification);
-        await _db.SaveChangesAsync();
+        _repo.Remove(notification);
+        await _repo.SaveChangesAsync();
         return NoContent();
     }
 
     [HttpDelete("read")]
     public async Task<IActionResult> DeleteReadAsync()
     {
-        List<NotificationEntity> read = await _db.Notifications
+        List<NotificationEntity> read = await _repo.Query<NotificationEntity>()
             .Where(n => n.UserId == _currentUserId && n.ReadAt != null)
             .ToListAsync();
 
-        _db.RemoveRange(read);
-        await _db.SaveChangesAsync();
+        _repo.RemoveRange(read);
+        await _repo.SaveChangesAsync();
         return NoContent();
     }
 
@@ -140,7 +142,7 @@ public class NotificationController : ControllerBase
     [HttpGet("firmware-update")]
     public async Task<ActionResult<FirmwareUpdateResult>> GetAsync()
     {
-        List<FirmwareVersionEntity> firmwareVersions = await _db.FirmwareVersions.ToListAsync();
+        List<FirmwareVersionEntity> firmwareVersions = await _globalRepo.Query<FirmwareVersionEntity>().ToListAsync();
         if (firmwareVersions.Count == 0)
             return NoContent();
 

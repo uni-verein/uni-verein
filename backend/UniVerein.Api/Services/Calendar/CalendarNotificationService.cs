@@ -14,12 +14,12 @@ public class CalendarNotificationService
 {
     private const string AllDayDetail = "allDay";
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CalendarMailQueue _mailQueue;
 
-    public CalendarNotificationService(AppDbContext db, CalendarMailQueue mailQueue)
+    public CalendarNotificationService(TenantRepository repo, CalendarMailQueue mailQueue)
     {
-        _db = db;
+        _repo = repo;
         _mailQueue = mailQueue;
     }
 
@@ -35,7 +35,7 @@ public class CalendarNotificationService
 
         string? link = await EventLinkAsync(calendarEvent.Id);
         _mailQueue.Enqueue(new CalendarMailJob(recipients, UserSettingType.CALENDAR_INVITE_EMAIL,
-            CalendarMailBuilder.BuildInvitation(calendarEvent, actor.Username, link, attachments), actor.Id, _db.CurrentTenantId));
+            CalendarMailBuilder.BuildInvitation(calendarEvent, actor.Username, link, attachments), actor.Id, _repo.CurrentTenantId));
     }
 
     public async Task NotifyChangedAsync(CalendarEventEntity calendarEvent, UserEntity actor,
@@ -55,7 +55,7 @@ public class CalendarNotificationService
 
         string? link = await EventLinkAsync(calendarEvent.Id);
         _mailQueue.Enqueue(new CalendarMailJob(recipients, UserSettingType.CALENDAR_CHANGE_EMAIL,
-            CalendarMailBuilder.BuildChange(calendarEvent, actor.Username, changedFields, link), actor.Id, _db.CurrentTenantId));
+            CalendarMailBuilder.BuildChange(calendarEvent, actor.Username, changedFields, link), actor.Id, _repo.CurrentTenantId));
     }
 
     public async Task NotifyDeletedAsync(CalendarEventEntity calendarEvent, UserEntity actor,
@@ -69,7 +69,7 @@ public class CalendarNotificationService
             string.Empty);
 
         _mailQueue.Enqueue(new CalendarMailJob(recipients, UserSettingType.CALENDAR_CHANGE_EMAIL,
-            CalendarMailBuilder.BuildDeletion(calendarEvent, actor.Username), actor.Id, _db.CurrentTenantId));
+            CalendarMailBuilder.BuildDeletion(calendarEvent, actor.Username), actor.Id, _repo.CurrentTenantId));
     }
 
     public async Task NotifyRemindersAsync(IReadOnlyCollection<CalendarDueReminder> reminders)
@@ -85,7 +85,7 @@ public class CalendarNotificationService
         {
             _mailQueue.Enqueue(new CalendarMailJob(reminder.Recipients, UserSettingType.CALENDAR_REMINDER_EMAIL,
                 CalendarMailBuilder.BuildReminder(reminder.Event, reminder.OccurrenceStart,
-                    EventLink(baseUrl, reminder.Event.Id)), tenantId: _db.CurrentTenantId));
+                    EventLink(baseUrl, reminder.Event.Id)), tenantId: _repo.CurrentTenantId));
         }
     }
 
@@ -100,13 +100,13 @@ public class CalendarNotificationService
 
     public async Task<List<Guid>> SubscriberIdsAsync(CalendarEventEntity calendarEvent)
     {
-        List<Guid> subscriberIds = await _db.CalendarEventSubscriptions
+        List<Guid> subscriberIds = await _repo.Query<CalendarEventSubscriptionEntity>()
             .Where(s => s.EventId == calendarEvent.Id)
             .Select(s => s.UserId)
             .Distinct()
             .ToListAsync();
 
-        Dictionary<Guid, bool> admins = await _db.Users
+        Dictionary<Guid, bool> admins = await _repo.Query<UserEntity>()
             .Where(u => subscriberIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.Role == UserRole.ADMIN);
 
@@ -120,7 +120,7 @@ public class CalendarNotificationService
     {
         foreach (Guid userId in userIds)
         {
-            _db.Notifications.Add(new NotificationEntity
+            _repo.Add(new NotificationEntity
             {
                 UserId = userId,
                 Type = type,
@@ -132,7 +132,7 @@ public class CalendarNotificationService
             });
         }
 
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
     }
 
     private async Task<string?> EventLinkAsync(Guid eventId)
@@ -142,7 +142,7 @@ public class CalendarNotificationService
 
     private async Task<string?> BaseUrlAsync()
     {
-        return await _db.WebPageConfigs
+        return await _repo.Query<WebPageConfigEntity>()
             .Select(c => c.PublicBaseUrl)
             .FirstOrDefaultAsync();
     }

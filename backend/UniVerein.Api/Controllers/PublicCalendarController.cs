@@ -26,29 +26,29 @@ public class PublicCalendarController : ControllerBase
     private static readonly TimeSpan FeedPast = TimeSpan.FromDays(90);
     private static readonly TimeSpan FeedFuture = TimeSpan.FromDays(2 * 365);
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly TimeProvider _timeProvider;
 
-    public PublicCalendarController(AppDbContext db, TimeProvider timeProvider)
+    public PublicCalendarController(TenantRepository repo, TimeProvider timeProvider)
     {
-        _db = db;
+        _repo = repo;
         _timeProvider = timeProvider;
     }
 
     [HttpGet("info")]
     public async Task<ActionResult<PublicCalendarInfoResult>> GetInfoAsync([FromQuery] string? key)
     {
-        CalendarSettingsEntity settings = await CalendarPublicService.GetSettingsAsync(_db);
+        CalendarSettingsEntity settings = await CalendarPublicService.GetSettingsAsync(_repo);
         if (!CalendarPublicService.IsAccessible(settings, key))
             return PublicCalendarNotFound();
 
-        List<Guid> usedCategoryIds = await CalendarPublicService.PubliclyVisible(_db.CalendarEvents)
+        List<Guid> usedCategoryIds = await CalendarPublicService.PubliclyVisible(_repo.Query<CalendarEventEntity>())
             .Where(e => e.CategoryId != null)
             .Select(e => e.CategoryId!.Value)
             .Distinct()
             .ToListAsync();
 
-        List<CalendarCategoryResult> categories = await _db.CalendarCategories
+        List<CalendarCategoryResult> categories = await _repo.Query<CalendarCategoryEntity>()
             .Where(c => c.IsPublic || usedCategoryIds.Contains(c.Id))
             .OrderBy(c => c.Name)
             .Select(c => new CalendarCategoryResult { Id = c.Id, Name = c.Name, Color = c.Color, IsPublic = c.IsPublic })
@@ -61,7 +61,7 @@ public class PublicCalendarController : ControllerBase
     public async Task<ActionResult<PublicCalendarOccurrenceResults>> GetEventsAsync([FromQuery] DateTimeOffset from,
         [FromQuery] DateTimeOffset to, [FromQuery] List<Guid>? categoryIds, [FromQuery] string? key)
     {
-        CalendarSettingsEntity settings = await CalendarPublicService.GetSettingsAsync(_db);
+        CalendarSettingsEntity settings = await CalendarPublicService.GetSettingsAsync(_repo);
         if (!CalendarPublicService.IsAccessible(settings, key))
             return PublicCalendarNotFound();
 
@@ -100,7 +100,7 @@ public class PublicCalendarController : ControllerBase
     [HttpGet("feed.ics")]
     public async Task<IActionResult> GetFeedAsync([FromQuery] Guid? categoryId, [FromQuery] string? key)
     {
-        CalendarSettingsEntity settings = await CalendarPublicService.GetSettingsAsync(_db);
+        CalendarSettingsEntity settings = await CalendarPublicService.GetSettingsAsync(_repo);
         if (!CalendarPublicService.IsAccessible(settings, key))
             return PublicCalendarNotFound();
 
@@ -124,7 +124,7 @@ public class PublicCalendarController : ControllerBase
 
     private IQueryable<CalendarEventEntity> PublicEvents(List<Guid>? categoryIds)
     {
-        IQueryable<CalendarEventEntity> events = CalendarPublicService.PubliclyVisible(_db.CalendarEvents)
+        IQueryable<CalendarEventEntity> events = CalendarPublicService.PubliclyVisible(_repo.Query<CalendarEventEntity>())
             .Include(e => e.Category);
 
         if (categoryIds?.Count > 0)

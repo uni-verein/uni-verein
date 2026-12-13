@@ -329,9 +329,9 @@ public class ReceiptNotificationServiceTests : IntegrationTestBase
         mockClients.Setup(c => c.Client(It.IsAny<string>())).Returns(mockClientProxy.Object);
         mockHubContext.Setup(h => h.Clients).Returns(mockClients.Object);
 
-        MailService mailService = new(db, _cryptoService, mockHubContext.Object, new FakeImapClient());
+        MailService mailService = new(new TenantRepository(db), _cryptoService, mockHubContext.Object, new FakeImapClient());
 
-        return new ReceiptNotificationService(db, mailService, _cryptoService);
+        return new ReceiptNotificationService(new TenantRepository(db), mailService, _cryptoService);
     }
 
     private static async Task WaitForConditionAsync(Func<bool> condition, int timeoutMs = 5000, int intervalMs = 100)

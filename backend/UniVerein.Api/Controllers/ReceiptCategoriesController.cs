@@ -23,17 +23,17 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class ReceiptCategoriesController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
 
-    public ReceiptCategoriesController(AppDbContext db)
+    public ReceiptCategoriesController(TenantRepository repo)
     {
-        _db = db;
+        _repo = repo;
     }
 
     [HttpGet]
     public async Task<ActionResult<ReceiptCategoryResults>> GetAllAsync()
     {
-        List<ReceiptCategoryResult> results = await _db.ReceiptCategories
+        List<ReceiptCategoryResult> results = await _repo.Query<ReceiptCategoryEntity>()
             .OrderBy(c => c.Name)
             .Select(c => new ReceiptCategoryResult() { Id = c.Id, Name = c.Name, TaxArea = c.TaxArea })
             .ToListAsync();
@@ -57,7 +57,7 @@ public class ReceiptCategoriesController : ControllerBase
         if (request.TaxArea != null && !Enum.IsDefined(request.TaxArea.Value))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Unknown tax area."));
 
-        ReceiptCategoryEntity? existingCategory = await _db.ReceiptCategories
+        ReceiptCategoryEntity? existingCategory = await _repo.Query<ReceiptCategoryEntity>()
             .IgnoreQueryFilters(QueryFilter.SOFT_DELETE)
             .FirstOrDefaultAsync(c => c.Name == request.Name);
 
@@ -75,15 +75,15 @@ public class ReceiptCategoriesController : ControllerBase
             Log.Information($"ReceiptCategoriesController: CreateAsync -> Restored soft-deleted receipt category with ID: {existingCategory.Id}.");
             existingCategory.DeletedAt = null;
             existingCategory.TaxArea = request.TaxArea ?? existingCategory.TaxArea;
-            _db.Update(existingCategory);
-            await _db.SaveChangesAsync();
+            _repo.Update(existingCategory);
+            await _repo.SaveChangesAsync();
 
             return Created("", ToResult(existingCategory));
         }
 
         ReceiptCategoryEntity category = new() { Name = request.Name, TaxArea = request.TaxArea ?? TaxArea.NON_PROFIT };
-        await _db.ReceiptCategories.AddAsync(category);
-        await _db.SaveChangesAsync();
+        _repo.Add(category);
+        await _repo.SaveChangesAsync();
 
         Log.Information($"ReceiptCategoriesController: CreateAsync -> Receipt category with ID: {category.Id} successfully created.");
 
@@ -97,7 +97,7 @@ public class ReceiptCategoriesController : ControllerBase
     {
         Log.Information($"ReceiptCategoriesController: UpdateAsync -> Try to update receipt category with ID: {id}");
 
-        ReceiptCategoryEntity? category = await _db.ReceiptCategories.FindAsync(id);
+        ReceiptCategoryEntity? category = await _repo.Query<ReceiptCategoryEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (category == null)
         {
             Log.Warning($"ReceiptCategoriesController: UpdateAsync -> Receipt category with ID: {id} not found.");
@@ -116,7 +116,7 @@ public class ReceiptCategoriesController : ControllerBase
         if (request.TaxArea != null && !Enum.IsDefined(request.TaxArea.Value))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Unknown tax area."));
 
-        if (await _db.ReceiptCategories.AnyAsync(c => c.Id != id && c.Name == name))
+        if (await _repo.Query<ReceiptCategoryEntity>().AnyAsync(c => c.Id != id && c.Name == name))
         {
             return Conflict(new ApiResults.ErrorResults.ConflictResult(
                 errorCode: ApiErrorCodes.CONFLICT_RESOURCE_ALREADY_EXISTS,
@@ -126,7 +126,7 @@ public class ReceiptCategoriesController : ControllerBase
 
         category.Name = name;
         category.TaxArea = request.TaxArea ?? category.TaxArea;
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
 
         Log.Information($"ReceiptCategoriesController: UpdateAsync -> Receipt category with ID: {id} successfully updated.");
 
@@ -139,7 +139,7 @@ public class ReceiptCategoriesController : ControllerBase
     {
         Log.Information($"ReceiptCategoriesController: DeleteAsync -> Try to delete receipt category with ID: {id}");
 
-        ReceiptCategoryEntity? category = await _db.ReceiptCategories.FindAsync(id);
+        ReceiptCategoryEntity? category = await _repo.Query<ReceiptCategoryEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (category == null)
         {
             Log.Warning($"ReceiptCategoriesController: DeleteAsync -> Receipt category with ID: {id} not found.");
@@ -148,15 +148,15 @@ public class ReceiptCategoriesController : ControllerBase
                 moreInfo: $"Receipt category with ID {id} not found."));
         }
 
-        if (await _db.Receipts.AnyAsync(r => r.CategoryId == category.Id && r.DeletedAt == null))
+        if (await _repo.Query<ReceiptEntity>().AnyAsync(r => r.CategoryId == category.Id && r.DeletedAt == null))
         {
             Log.Warning($"ReceiptCategoriesController: DeleteAsync -> Receipt category with ID: {id} is still assigned to a receipt.");
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "Receipt category could not be deleted because it is assigned to a receipt."));
         }
 
-        _db.Remove(category);
-        await _db.SaveChangesAsync();
+        _repo.Remove(category);
+        await _repo.SaveChangesAsync();
 
         Log.Information($"ReceiptCategoriesController: DeleteAsync -> Receipt category with ID: {id} successfully deleted.");
 

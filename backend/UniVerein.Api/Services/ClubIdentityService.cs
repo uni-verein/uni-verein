@@ -9,20 +9,20 @@ namespace UniVerein.Api.Services;
 
 public class ClubIdentityService
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
 
-    public ClubIdentityService(AppDbContext db)
+    public ClubIdentityService(TenantRepository repo)
     {
-        _db = db;
+        _repo = repo;
     }
 
     public async Task<ClubIdentity> GetAsync()
     {
-        CreditorConfigEntity? creditor = await _db.CreditorConfigs.Where(x => x.DeletedAt == null).FirstOrDefaultAsync();
+        CreditorConfigEntity? creditor = await _repo.Query<CreditorConfigEntity>().Where(x => x.DeletedAt == null).FirstOrDefaultAsync();
         if (creditor != null)
             return new ClubIdentity(creditor.Name, BuildAddress(creditor.StreetNameAndNumber, creditor.PostCode, creditor.CityName), creditor.TaxNumber);
 
-        WebPageConfigEntity? webPage = await _db.WebPageConfigs.Where(x => x.DeletedAt == null).FirstOrDefaultAsync();
+        WebPageConfigEntity? webPage = await _repo.Query<WebPageConfigEntity>().Where(x => x.DeletedAt == null).FirstOrDefaultAsync();
         return new ClubIdentity(string.IsNullOrWhiteSpace(webPage?.PageName) ? "Verein" : webPage.PageName, null, null);
     }
 

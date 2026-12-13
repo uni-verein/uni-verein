@@ -15,13 +15,13 @@ public class DeviceTrackingService
 {
     public static readonly TimeSpan DeviceRetention = TimeSpan.FromDays(365);
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CryptoService _crypto;
     private readonly TimeProvider _timeProvider;
 
-    public DeviceTrackingService(AppDbContext db, CryptoService crypto, TimeProvider timeProvider)
+    public DeviceTrackingService(TenantRepository repo, CryptoService crypto, TimeProvider timeProvider)
     {
-        _db = db;
+        _repo = repo;
         _crypto = crypto;
         _timeProvider = timeProvider;
     }
@@ -31,7 +31,7 @@ public class DeviceTrackingService
         string? token = DeviceCookie.TryRead(context.Request);
         string? hash = token == null ? null : _crypto.Hash(token);
 
-        List<string> hashes = await _db.UserDevices
+        List<string> hashes = await _repo.Query<UserDeviceEntity>()
             .Where(d => d.UserId == userId)
             .Select(d => d.TokenHash)
             .ToListAsync();
@@ -47,18 +47,18 @@ public class DeviceTrackingService
             string token = DeviceCookie.TryRead(context.Request) ?? DeviceCookie.CreateToken();
             string hash = _crypto.Hash(token);
 
-            UserDeviceEntity? device = await _db.UserDevices.FirstOrDefaultAsync(d => d.UserId == userId && d.TokenHash == hash);
+            UserDeviceEntity? device = await _repo.Query<UserDeviceEntity>().FirstOrDefaultAsync(d => d.UserId == userId && d.TokenHash == hash);
             if (device == null)
             {
-                await _db.UserDevices.AddAsync(new UserDeviceEntity { UserId = userId, TokenHash = hash, LastSeenAt = now });
-                await _db.UserDevices.Where(d => d.LastSeenAt < now - DeviceRetention).ExecuteDeleteAsync();
+                _repo.Add(new UserDeviceEntity { UserId = userId, TokenHash = hash, LastSeenAt = now });
+                await _repo.Query<UserDeviceEntity>().Where(d => d.LastSeenAt < now - DeviceRetention).ExecuteDeleteAsync();
             }
             else
             {
                 device.LastSeenAt = now;
             }
 
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
             DeviceCookie.Append(context, token, now);
         }
         catch (Exception ex)

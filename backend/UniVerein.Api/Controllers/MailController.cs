@@ -27,17 +27,20 @@ namespace UniVerein.Api.Controllers;
 public class MailController : ControllerBase
 {
     private const int MAX_PERSONAL_MAIL_COUNT = 150;
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly MailService _mail;
     private readonly CryptoService _crypto;
     private readonly AuditService _auditService;
+    private readonly ReferenceDataService _referenceDataService;
 
-    public MailController(AppDbContext db, MailService mail, CryptoService crypto, AuditService auditService)
+    public MailController(TenantRepository repo, MailService mail, CryptoService crypto, AuditService auditService,
+        ReferenceDataService referenceDataService)
     {
-        _db = db;
+        _repo = repo;
         _mail = mail;
         _crypto = crypto;
         _auditService = auditService;
+        _referenceDataService = referenceDataService;
     }
 
     [Authorize(Roles = nameof(UserRole.ADMIN))]
@@ -58,10 +61,10 @@ public class MailController : ControllerBase
         if (recipientQuery.Offset < 0 || recipientQuery.Limit < 1)
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Offset and/or Limit must be greater than or equal to 1."));
 
-        IQueryable<MemberEntity> memberQuery = _db.Members.AsQueryable()
+        IQueryable<MemberEntity> memberQuery = _repo.Query<MemberEntity>().AsQueryable()
             .Where(x => x.DeletedAt == null && x.BulkMail != BulkMail.NOT_ALLOWED);
 
-        if (recipientQuery.CategoryId != null && recipientQuery.CategoryId != Guid.Parse(Program.MemberCategoriesAll))
+        if (recipientQuery.CategoryId != null && !await _referenceDataService.IsAllCategoryAsync(recipientQuery.CategoryId.Value))
             memberQuery = memberQuery.Where(x => x.MemberCategoryId == recipientQuery.CategoryId);
 
         int total;
@@ -116,7 +119,7 @@ public class MailController : ControllerBase
 
         request.EmailData.HtmlBody = MailHtmlSanitizer.Sanitize(request.EmailData.HtmlBody);
 
-        var allRecipients = await _db.Members.Include(x => x.MemberCategory)
+        var allRecipients = await _repo.Query<MemberEntity>().Include(x => x.MemberCategory)
             .Where(x => x.DeletedAt == null && x.BulkMail != BulkMail.NOT_ALLOWED).Select(x => new
             {
                 Email = _crypto.Decrypt(x.EmailEncrypted),
@@ -139,8 +142,9 @@ public class MailController : ControllerBase
         }
         else if (request.CategoryId != null)
         {
+            bool allCategories = await _referenceDataService.IsAllCategoryAsync(request.CategoryId.Value);
             recipients = allRecipients
-                .Where(x => request.CategoryId == Guid.Parse(Program.MemberCategoriesAll) ||
+                .Where(x => allCategories ||
                             x.MemberCategoryId == request.CategoryId)
                 .Select(x => new Recipient()
                 {
@@ -180,7 +184,7 @@ public class MailController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<MailSettingsResult>> GetAsync()
     {
-        MailSettingsEntity? mailSetting = await _db.MailSettings.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        MailSettingsEntity? mailSetting = await _repo.Query<MailSettingsEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
         if (mailSetting == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Mail settings not found.",
@@ -210,7 +214,8 @@ public class MailController : ControllerBase
         Log.Information("MailController: UpdateAsync -> Try to update mail settings by {ActorId}. SmtpServer: {SmtpServer}",
             HttpContext.GetActorId(), request.SmtpServer);
 
-        MailSettingsEntity? mailSetting = await _db.MailSettings.FirstOrDefaultAsync();
+        MailSettingsEntity? mailSetting = await _repo.Query<MailSettingsEntity>().FirstOrDefaultAsync();
+        bool isNew = mailSetting == null;
         if (mailSetting == null)
         {
             mailSetting = new()
@@ -225,7 +230,7 @@ public class MailController : ControllerBase
                 FromName = request.FromName?.Trim() ?? string.Empty,
                 EnableSsl = request.EnableSsl ?? true
             };
-            await _db.MailSettings.AddAsync(mailSetting);
+            _repo.Add(mailSetting);
         }
         else
         {
@@ -239,10 +244,22 @@ public class MailController : ControllerBase
             mailSetting.FromName = request.FromName?.Trim() ?? string.Empty;
             mailSetting.EnableSsl = request.EnableSsl ?? true;
             mailSetting.DeletedAt = null;
-            _db.MailSettings.Update(mailSetting);
+            _repo.Update(mailSetting);
         }
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _repo.SaveChangesAsync();
+        }
+        catch (DbUpdateException) when (isNew)
+        {
+            _repo.ClearChangeTracker();
+            if (!await _repo.Query<MailSettingsEntity>().AnyAsync())
+                throw;
+
+            return await UpdateAsync(request);
+        }
+
         await _auditService.LogAsync(AuditLogActions.UPDATE, nameof(MailSettingsEntity), new
         {
             MailSettingsId = mailSetting.Id,
@@ -278,14 +295,14 @@ public class MailController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteAsync([FromRoute] Guid id)
     {
-        MailSettingsEntity? mailSetting = await _db.MailSettings.FindAsync(id);
+        MailSettingsEntity? mailSetting = await _repo.Query<MailSettingsEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (mailSetting == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Mail setting with the given ID not found.",
                 moreInfo: $"No mail settings with the ID {id} could be found."));
 
-        _db.Remove(mailSetting);
-        await _db.SaveChangesAsync();
+        _repo.Remove(mailSetting);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.SOFT_DELETE, nameof(MailSettingsEntity),
             new { MailSettingsId = id, mailSetting.SmtpServer });
         Log.Information("MailController: DeleteAsync -> Mail settings {MailSettingsId} deleted by {ActorId}.", id, HttpContext.GetActorId());

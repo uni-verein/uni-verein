@@ -497,9 +497,9 @@ public class SelfEnrollmentNotificationServiceTests : IntegrationTestBase
         mockClients.Setup(c => c.Client(It.IsAny<string>())).Returns(mockClientProxy.Object);
         mockHubContext.Setup(h => h.Clients).Returns(mockClients.Object);
 
-        MailService mailService = new(db, _cryptoService, mockHubContext.Object, new FakeImapClient());
+        MailService mailService = new(new TenantRepository(db), _cryptoService, mockHubContext.Object, new FakeImapClient());
 
-        return new SelfEnrollmentNotificationService(db, mailService, _cryptoService);
+        return new SelfEnrollmentNotificationService(new TenantRepository(db), mailService, _cryptoService);
     }
 
     private static string ExtractConfirmationToken(MimeMessage mail)

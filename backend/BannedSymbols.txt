@@ -1,0 +1,25 @@
+# APIs that bypass the tenant filter or the parameterization of EF Core (UV-80).
+# Format: https://github.com/dotnet/roslyn-analyzers/blob/main/src/Microsoft.CodeAnalysis.BannedApiAnalyzers/BannedApiAnalyzers.Help.md
+# A justified exception is made with `#pragma warning disable RS0030` and a comment saying why it is safe.
+
+# Find/FindAsync ignore ALL global query filters, including the tenant filter. Use FirstOrDefaultAsync(x => x.Id == id).
+M:Microsoft.EntityFrameworkCore.DbSet`1.Find(System.Object[]);Use FirstOrDefaultAsync(x => x.Id == id). Find ignores the tenant query filter.
+M:Microsoft.EntityFrameworkCore.DbSet`1.FindAsync(System.Object[]);Use FirstOrDefaultAsync(x => x.Id == id). FindAsync ignores the tenant query filter.
+M:Microsoft.EntityFrameworkCore.DbSet`1.FindAsync(System.Object[],System.Threading.CancellationToken);Use FirstOrDefaultAsync(x => x.Id == id). FindAsync ignores the tenant query filter.
+M:Microsoft.EntityFrameworkCore.DbContext.Find``1(System.Object[]);Use FirstOrDefaultAsync(x => x.Id == id). Find ignores the tenant query filter.
+M:Microsoft.EntityFrameworkCore.DbContext.FindAsync``1(System.Object[]);Use FirstOrDefaultAsync(x => x.Id == id). FindAsync ignores the tenant query filter.
+M:Microsoft.EntityFrameworkCore.DbContext.FindAsync``1(System.Object[],System.Threading.CancellationToken);Use FirstOrDefaultAsync(x => x.Id == id). FindAsync ignores the tenant query filter.
+M:Microsoft.EntityFrameworkCore.DbContext.Find(System.Type,System.Object[]);Use a filtered query. Find ignores the tenant query filter.
+M:Microsoft.EntityFrameworkCore.DbContext.FindAsync(System.Type,System.Object[]);Use a filtered query. FindAsync ignores the tenant query filter.
+M:Microsoft.EntityFrameworkCore.DbContext.FindAsync(System.Type,System.Object[],System.Threading.CancellationToken);Use a filtered query. FindAsync ignores the tenant query filter.
+
+# IgnoreQueryFilters() without a name switches off the tenant filter as well. Use IgnoreQueryFilters(QueryFilter.SOFT_DELETE).
+M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.IgnoreQueryFilters``1(System.Linq.IQueryable{``0});Use IgnoreQueryFilters(QueryFilter.SOFT_DELETE) so that the tenant filter stays active.
+
+# Raw SQL is not covered by query filters and is not parameterized.
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Raw SQL bypasses the tenant filter. Use ExecuteSql with an interpolated string and a tenant condition.
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Collections.Generic.IEnumerable{System.Object});Raw SQL bypasses the tenant filter. Use ExecuteSql with an interpolated string and a tenant condition.
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Raw SQL bypasses the tenant filter. Use ExecuteSql with an interpolated string and a tenant condition.
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Collections.Generic.IEnumerable{System.Object},System.Threading.CancellationToken);Raw SQL bypasses the tenant filter. Use ExecuteSql with an interpolated string and a tenant condition.
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Threading.CancellationToken);Raw SQL bypasses the tenant filter. Use ExecuteSql with an interpolated string and a tenant condition.
+M:Microsoft.EntityFrameworkCore.RelationalQueryableExtensions.FromSqlRaw``1(Microsoft.EntityFrameworkCore.DbSet{``0},System.String,System.Object[]);Raw SQL bypasses the tenant filter. Use FromSql with an interpolated string and a tenant condition.

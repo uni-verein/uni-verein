@@ -21,12 +21,12 @@ namespace UniVerein.Api.Controllers;
 [Route("web-page-config")]
 public class WebPageConfigController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly IConfiguration _configuration;
 
-    public WebPageConfigController(AppDbContext db, IConfiguration configuration)
+    public WebPageConfigController(TenantRepository repo, IConfiguration configuration)
     {
-        _db = db;
+        _repo = repo;
         _configuration = configuration;
     }
 
@@ -34,7 +34,7 @@ public class WebPageConfigController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<WebPageConfigResult>> GetAsync()
     {
-        WebPageConfigEntity? webPageConfig = await _db.WebPageConfigs.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        WebPageConfigEntity? webPageConfig = await _repo.Query<WebPageConfigEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
         if (webPageConfig == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Web page config not found.",
@@ -55,7 +55,8 @@ public class WebPageConfigController : ControllerBase
     [HttpPut]
     public async Task<ActionResult<WebPageConfigResult>> UpdateAsync([FromBody] WebPageConfigRequest request)
     {
-        WebPageConfigEntity? webPageConfig = await _db.WebPageConfigs.FirstOrDefaultAsync();
+        WebPageConfigEntity? webPageConfig = await _repo.Query<WebPageConfigEntity>().FirstOrDefaultAsync();
+        bool isNew = webPageConfig == null;
         if (webPageConfig == null)
         {
             webPageConfig = new()
@@ -63,17 +64,29 @@ public class WebPageConfigController : ControllerBase
                 PageName = request.PageName,
                 Logo = request.Logo
             };
-            await _db.WebPageConfigs.AddAsync(webPageConfig);
+            _repo.Add(webPageConfig);
         }
         else
         {
             webPageConfig.PageName = request.PageName;
             webPageConfig.Logo = request.Logo;
             webPageConfig.DeletedAt = null;
-            _db.WebPageConfigs.Update(webPageConfig);
+            _repo.Update(webPageConfig);
         }
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _repo.SaveChangesAsync();
+        }
+        catch (DbUpdateException) when (isNew)
+        {
+            _repo.ClearChangeTracker();
+            if (!await _repo.Query<WebPageConfigEntity>().AnyAsync())
+                throw;
+
+            return await UpdateAsync(request);
+        }
+
         Log.Information("WebPageConfigController: UpdateAsync -> Web page config {ConfigId} updated by {ActorId}.",
             webPageConfig.Id, HttpContext.GetActorId());
         return Ok(new WebPageConfigResult()
@@ -89,18 +102,18 @@ public class WebPageConfigController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteAsync([FromRoute] Guid id)
     {
-        WebPageConfigEntity? webPageConfig = await _db.WebPageConfigs.FindAsync(id);
+        WebPageConfigEntity? webPageConfig = await _repo.Query<WebPageConfigEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (webPageConfig == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Web page config not found.",
                 moreInfo: $"Web page config with ID {id} not found."));
 
-        EnrollFormSettingsEntity? enrollSettings = await _db.EnrollFormSettings.FirstOrDefaultAsync();
+        EnrollFormSettingsEntity? enrollSettings = await _repo.Query<EnrollFormSettingsEntity>().FirstOrDefaultAsync();
         if (enrollSettings != null)
             enrollSettings.SelfEnrollmentEnabled = false;
 
-        _db.Remove(webPageConfig);
-        await _db.SaveChangesAsync();
+        _repo.Remove(webPageConfig);
+        await _repo.SaveChangesAsync();
         Log.Information("WebPageConfigController: DeleteAsync -> Web page config {ConfigId} deleted by {ActorId}.", id, HttpContext.GetActorId());
         return Ok();
     }
@@ -109,9 +122,9 @@ public class WebPageConfigController : ControllerBase
     [HttpGet("sidebar")]
     public async Task<ActionResult<SidebarResult>> GetSidebarSettingsAsync()
     {
-        bool creditorConfig = await _db.CreditorConfigs.AnyAsync(x => x.DeletedAt == null);
-        bool mailConfig = await _db.MailSettings.AnyAsync(x => x.DeletedAt == null);
-        List<LinkResult> linkSettings = await _db.LinkSettings.Where(x => x.DeletedAt == null).Select(y =>
+        bool creditorConfig = await _repo.Query<CreditorConfigEntity>().AnyAsync(x => x.DeletedAt == null);
+        bool mailConfig = await _repo.Query<MailSettingsEntity>().AnyAsync(x => x.DeletedAt == null);
+        List<LinkResult> linkSettings = await _repo.Query<LinkSettingsEntity>().Where(x => x.DeletedAt == null).Select(y =>
             new LinkResult()
             {
                 Link = y.Link,

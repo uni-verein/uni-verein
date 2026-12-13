@@ -3,6 +3,7 @@ using UniVerein.Api;
 using UniVerein.Api.Extensions;
 using UniVerein.Api.Services;
 using UniVerein.Api.Services.Demo;
+using UniVerein.Api.Tenancy;
 using UniVerein.DAL.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -47,24 +48,25 @@ try
 
     using (IServiceScope scope = app.Services.CreateScope())
     {
-        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        DatabaseAdministration database = scope.ServiceProvider.GetRequiredService<DatabaseAdministration>();
+        GlobalRepository globalRepo = scope.ServiceProvider.GetRequiredService<GlobalRepository>();
 
         if (app.Environment.IsEnvironment("Testing"))
         {
-            db.Database.EnsureCreated();
-            DefaultDataSeeder.EnsureDefaultTenant(db);
+            database.EnsureCreated();
+            await DefaultDataSeeder.EnsureDefaultTenantAsync(globalRepo);
         }
         else
         {
-            db.Database.Migrate();
+            database.Migrate();
             Log.Information("Database migrations applied.");
-            if (DemoMode.IsResetEnabled(app.Configuration))
+            bool demoReset = DemoMode.IsResetEnabled(app.Configuration) &&
+                             await scope.ServiceProvider.GetRequiredService<DemoDataService>().ResetAsync();
+            if (!demoReset)
             {
-                await scope.ServiceProvider.GetRequiredService<DemoDataService>().ResetAsync();
-            }
-            else
-            {
-                DefaultDataSeeder.Seed(db);
+                await DefaultDataSeeder.SeedAsync(globalRepo, scope.ServiceProvider.GetRequiredService<TenantRepository>());
+                await app.Services.GetRequiredService<IServiceScopeFactory>().ForEachTenantAsync(async services =>
+                    await services.GetRequiredService<IReferenceDataSeeder>().SeedAsync(services.GetRequiredService<TenantRepository>()));
             }
         }
     }
@@ -88,22 +90,4 @@ finally
 public partial class Program
 {
     private const string ConsoleOutputTemplate = "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}";
-
-    public const string AdminUserId = "08de9405-ed5b-4a92-84e0-c7458221447f";
-    public const string ContributionPlanDefaultId = "46481ead-eb3c-4977-a3dc-805af9bd2e8c";
-
-    public const string MemberCategoriesStudent = "bbd21be1-4d05-437f-ae76-f65b66290438";
-    public const string MemberCategoriesAlumni = "67853de0-3d93-45ad-8aa4-a356441cdab9";
-    public const string MemberCategoriesOther = "d0dd905b-a088-4dca-9b3a-4640ab66fadd";
-    public const string MemberCategoriesAll = "73a9b489-f31d-4517-8481-a040c5c13bde";
-    public const string MemberCategoriesBoardOfDirectors = "7da5c063-439b-4895-9e01-ee6e9e31d569";
-
-    public static readonly (string id, string name)[] DefaultMemberCategories =
-    [
-        (MemberCategoriesStudent, "STUDENT"),
-        (MemberCategoriesAlumni, "ALUMNI"),
-        (MemberCategoriesOther, "OTHER"),
-        (MemberCategoriesAll, "ALL"),
-        (MemberCategoriesBoardOfDirectors, "BOARD_OF_DIRECTORS")
-    ];
 }

@@ -28,13 +28,13 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class SetupController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly IConfiguration _configuration;
     private readonly CryptoService _cryptoService;
 
-    public SetupController(AppDbContext db, IConfiguration configuration, CryptoService cryptoService)
+    public SetupController(TenantRepository repo, IConfiguration configuration, CryptoService cryptoService)
     {
-        _db = db;
+        _repo = repo;
         _configuration = configuration;
         _cryptoService = cryptoService;
     }
@@ -91,12 +91,12 @@ public class SetupController : ControllerBase
 
         try
         {
-            await using IDbContextTransaction transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            await using IDbContextTransaction transaction = await _repo.BeginTransactionAsync(IsolationLevel.Serializable);
             if (!await NeedsSetupAsync())
                 return AlreadySetUp();
 
-            await _db.Users.AddAsync(user);
-            await _db.SaveChangesAsync();
+            _repo.Add(user);
+            await _repo.SaveChangesAsync();
             await transaction.CommitAsync();
         }
         catch (DbUpdateException)
@@ -110,7 +110,7 @@ public class SetupController : ControllerBase
 
     private async Task<bool> NeedsSetupAsync()
     {
-        return !await _db.Users.IgnoreQueryFilters(QueryFilter.SOFT_DELETE).AnyAsync();
+        return !await _repo.Query<UserEntity>().IgnoreQueryFilters(QueryFilter.SOFT_DELETE).AnyAsync();
     }
 
     private ActionResult AlreadySetUp()

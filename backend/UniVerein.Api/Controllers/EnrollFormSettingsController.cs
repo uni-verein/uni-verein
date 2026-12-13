@@ -22,17 +22,17 @@ namespace UniVerein.Api.Controllers;
 [Authorize(Roles = nameof(UserRole.ADMIN))]
 public class EnrollFormSettingsController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
 
-    public EnrollFormSettingsController(AppDbContext db)
+    public EnrollFormSettingsController(TenantRepository repo)
     {
-        _db = db;
+        _repo = repo;
     }
 
     [HttpGet]
     public async Task<ActionResult<EnrollFormSettingsResult>> GetAsync()
     {
-        EnrollFormSettingsEntity? settings = await _db.EnrollFormSettings.FirstOrDefaultAsync();
+        EnrollFormSettingsEntity? settings = await _repo.Query<EnrollFormSettingsEntity>().FirstOrDefaultAsync();
 
         return Ok(ToResult(settings));
     }
@@ -54,7 +54,7 @@ public class EnrollFormSettingsController : ControllerBase
         WebPageConfigEntity? webPageConfig = null;
         if (request.SelfEnrollmentEnabled)
         {
-            bool mailConfigured = await _db.MailSettings.AnyAsync(x => x.DeletedAt == null);
+            bool mailConfigured = await _repo.Query<MailSettingsEntity>().AnyAsync(x => x.DeletedAt == null);
             if (!mailConfigured)
                 return UnprocessableEntity(new ApiResults.ErrorResults.UnprocessableEntityResult(
                     errorCode: ApiErrorCodes.UNPROCESSABLE_ENTITY,
@@ -62,7 +62,7 @@ public class EnrollFormSettingsController : ControllerBase
                     moreInfo: "Self-enrollment requires mail settings to be configured first, " +
                               "so confirmation and notification emails can be sent."));
 
-            webPageConfig = await _db.WebPageConfigs.FirstOrDefaultAsync(x => x.DeletedAt == null);
+            webPageConfig = await _repo.Query<WebPageConfigEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
             if (webPageConfig == null)
                 return UnprocessableEntity(new ApiResults.ErrorResults.UnprocessableEntityResult(
                     errorCode: ApiErrorCodes.UNPROCESSABLE_ENTITY,
@@ -77,32 +77,32 @@ public class EnrollFormSettingsController : ControllerBase
 
         string? publicBaseUrl = request.SelfEnrollmentEnabled ? $"{Request.Scheme}://{Request.Host}" : null;
 
-        EnrollFormSettingsEntity? settings = await _db.EnrollFormSettings.FirstOrDefaultAsync();
+        EnrollFormSettingsEntity? settings = await _repo.Query<EnrollFormSettingsEntity>().FirstOrDefaultAsync();
         bool isNew = settings == null;
         if (settings == null)
         {
             settings = new EnrollFormSettingsEntity();
-            await _db.EnrollFormSettings.AddAsync(settings);
+            _repo.Add(settings);
         }
 
         ApplyChanges(settings, webPageConfig, request.SelfEnrollmentEnabled, legalText, embedAllowedOrigins, publicBaseUrl);
 
         try
         {
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
         }
         catch (DbUpdateException) when (isNew)
         {
-            _db.ChangeTracker.Clear();
-            settings = await _db.EnrollFormSettings.FirstOrDefaultAsync();
+            _repo.ClearChangeTracker();
+            settings = await _repo.Query<EnrollFormSettingsEntity>().FirstOrDefaultAsync();
             if (settings == null)
                 throw;
 
             webPageConfig = request.SelfEnrollmentEnabled
-                ? await _db.WebPageConfigs.FirstOrDefaultAsync(x => x.DeletedAt == null)
+                ? await _repo.Query<WebPageConfigEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null)
                 : null;
             ApplyChanges(settings, webPageConfig, request.SelfEnrollmentEnabled, legalText, embedAllowedOrigins, publicBaseUrl);
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
         }
 
         Log.Information("EnrollFormSettingsController: UpdateAsync -> Enroll form settings {SettingsId} updated by {ActorId}, self-enrollment enabled: {SelfEnrollmentEnabled}.",

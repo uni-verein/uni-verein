@@ -114,7 +114,7 @@ public class ImportControllerTests : IntegrationTestBase
             IBAN_Hash = cryptoService.Hash("DE89370400440532013000"),
             Bic_Encrypted = cryptoService.Encrypt("INGDDEFFXXX"),
             EntryDate = DateTimeOffset.ParseExact("15.10.2015", "dd.MM.yyyy", null),
-            MemberCategoryId = Guid.Parse(Program.MemberCategoriesStudent)
+            MemberCategoryId = Guid.Parse(TestCategoryIds.Student)
         };
 
         await _db.Members.AddAsync(member);
@@ -544,11 +544,11 @@ public class ImportControllerTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData("STUDENT", Program.MemberCategoriesStudent)]
-    [InlineData("ALUMNI", Program.MemberCategoriesAlumni)]
-    [InlineData("OTHER", Program.MemberCategoriesOther)]
-    [InlineData("ALL", Program.MemberCategoriesAll)]
-    [InlineData("BOARD_OF_DIRECTORS", Program.MemberCategoriesBoardOfDirectors)]
+    [InlineData("STUDENT", TestCategoryIds.Student)]
+    [InlineData("ALUMNI", TestCategoryIds.Alumni)]
+    [InlineData("OTHER", TestCategoryIds.Other)]
+    [InlineData("ALL", TestCategoryIds.All)]
+    [InlineData("BOARD_OF_DIRECTORS", TestCategoryIds.BoardOfDirectors)]
     public async Task UploadCsvAsync_WithUniversityStatus_SetsCorrectStatus(string import, string memberCategoryId)
     {
         // Arrange

@@ -28,15 +28,15 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class ContributionsController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly AuditService _auditService;
     private readonly BookingNumberService _bookingNumberService;
     private readonly TimeProvider _timeProvider;
 
-    public ContributionsController(AppDbContext db, AuditService auditService, BookingNumberService bookingNumberService,
+    public ContributionsController(TenantRepository repo, AuditService auditService, BookingNumberService bookingNumberService,
         TimeProvider timeProvider)
     {
-        _db = db;
+        _repo = repo;
         _auditService = auditService;
         _bookingNumberService = bookingNumberService;
         _timeProvider = timeProvider;
@@ -45,7 +45,7 @@ public class ContributionsController : ControllerBase
     [HttpGet("info")]
     public async Task<ActionResult<ContributionInfoResult>> GetOpenPaymentInfoAsync()
     {
-        IQueryable<decimal> query = _db.Contributions
+        IQueryable<decimal> query = _repo.Query<ContributionEntity>()
             .Where(x => x.DeletedAt == null && x.Paid == null)
             .Select(c => c.Amount);
 
@@ -68,7 +68,7 @@ public class ContributionsController : ControllerBase
         bool showDeleted = User.FindFirst(ClaimTypes.Role)?.Value == nameof(UserRole.ADMIN)
                            && contributionsQuery.Deleted == true;
 
-        IQueryable<ContributionEntity> baseQuery = _db.Contributions
+        IQueryable<ContributionEntity> baseQuery = _repo.Query<ContributionEntity>()
             .Include(c => c.MemberEntity)
             .Where(x => showDeleted ? x.DeletedAt != null : x.DeletedAt == null);
 
@@ -128,13 +128,13 @@ public class ContributionsController : ControllerBase
     [HttpPost("{id}")]
     public async Task<IActionResult> MarkAsPaidAsync([FromRoute] Guid id, [FromBody] MarkPaidRequest request)
     {
-        ContributionEntity? contribution = await _db.Contributions.FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
+        ContributionEntity? contribution = await _repo.Query<ContributionEntity>().FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
         if (contribution == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Contribution config not found.",
                 moreInfo: $"Contribution not found. Contribution with ID: {id} not found."));
 
-        if (await _db.PaymentAcknowledgements.AnyAsync(x => x.ContributionId == id))
+        if (await _repo.Query<PaymentAcknowledgementEntity>().AnyAsync(x => x.ContributionId == id))
             return Conflict(new ApiResults.ErrorResults.ConflictResult(errorCode: ApiErrorCodes.CONFLICT_RESOURCE_MODIFIED,
                 errorMessage: "Payment acknowledgement already issued.",
                 moreInfo: "An issued payment acknowledgement exists for this contribution, so its payment can no longer be changed or reopened."));
@@ -145,7 +145,7 @@ public class ContributionsController : ControllerBase
             DateTime effectivePaymentDate = IncomeService.ToUtcDate(request.PaymentDate ?? _timeProvider.GetUtcNow().UtcDateTime);
             contribution.Paid = _timeProvider.GetUtcNow();
             contribution.PaymentDate = effectivePaymentDate;
-            _db.Contributions.Update(contribution);
+            _repo.Update(contribution);
 
             BookingNumberEntity? number = await _bookingNumberService.TryAssignContributionAsync(contribution, effectivePaymentDate);
             if (number == null)
@@ -157,8 +157,8 @@ public class ContributionsController : ControllerBase
         {
             contribution.Paid = null;
             contribution.PaymentDate = null;
-            _db.Contributions.Update(contribution);
-            await _db.SaveChangesAsync();
+            _repo.Update(contribution);
+            await _repo.SaveChangesAsync();
         }
 
         await _auditService.LogAsync(AuditLogActions.UPDATE, nameof(ContributionEntity),
@@ -179,7 +179,7 @@ public class ContributionsController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteAsync([FromRoute] Guid id)
     {
-        ContributionEntity? contribution = await _db.Contributions.FindAsync(id);
+        ContributionEntity? contribution = await _repo.Query<ContributionEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (contribution == null || contribution.DeletedAt != null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Contribution not found.",
@@ -188,8 +188,8 @@ public class ContributionsController : ControllerBase
         if (contribution.Paid != null)
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Only open contributions can be deleted."));
 
-        _db.Contributions.Remove(contribution);
-        await _db.SaveChangesAsync();
+        _repo.Remove(contribution);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.SOFT_DELETE, nameof(ContributionEntity),
             new { ContributionId = id, contribution.MemberId, contribution.Amount });
         Log.Information("ContributionsController: DeleteAsync -> Contribution {ContributionId} of member {MemberId} soft-deleted by {ActorId}.",
@@ -202,15 +202,15 @@ public class ContributionsController : ControllerBase
     [HttpPost("{id}/restore")]
     public async Task<IActionResult> RestoreAsync([FromRoute] Guid id)
     {
-        ContributionEntity? contribution = await _db.Contributions.FindAsync(id);
+        ContributionEntity? contribution = await _repo.Query<ContributionEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (contribution == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Contribution not found.",
                 moreInfo: $"Contribution not found. Contribution with ID: {id} not found."));
 
         contribution.DeletedAt = null;
-        _db.Contributions.Update(contribution);
-        await _db.SaveChangesAsync();
+        _repo.Update(contribution);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.RESTORE, nameof(ContributionEntity),
             new { ContributionId = id, contribution.MemberId, contribution.Amount });
         Log.Information("ContributionsController: RestoreAsync -> Contribution {ContributionId} of member {MemberId} restored by {ActorId}.",

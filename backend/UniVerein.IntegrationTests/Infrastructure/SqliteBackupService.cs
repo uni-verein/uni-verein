@@ -12,8 +12,8 @@ public class SqliteBackupService : BackupService
 {
     private readonly AppDbContext _db;
 
-    public SqliteBackupService(AppDbContext db, IConfiguration config, ReceiptService receiptService)
-        : base(config, db, receiptService)
+    internal SqliteBackupService(AppDbContext db, IConfiguration config, ReceiptService receiptService)
+        : base(config, new DatabaseAdministration(db), receiptService)
     {
         _db = db;
     }

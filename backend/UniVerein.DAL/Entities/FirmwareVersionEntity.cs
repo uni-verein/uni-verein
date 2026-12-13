@@ -5,7 +5,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace UniVerein.DAL.Entities;
 
 [Table("FirmwareVersions")]
-public class FirmwareVersionEntity : BaseEntity
+public class FirmwareVersionEntity : BaseEntity, IGlobalEntity
 {
     [Column("version")]
     public required string Version { get; set; }

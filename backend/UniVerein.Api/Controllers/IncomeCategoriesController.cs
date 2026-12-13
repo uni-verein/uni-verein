@@ -25,17 +25,17 @@ public class IncomeCategoriesController : ControllerBase
 {
     private const int MaxNameLength = 50;
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
 
-    public IncomeCategoriesController(AppDbContext db)
+    public IncomeCategoriesController(TenantRepository repo)
     {
-        _db = db;
+        _repo = repo;
     }
 
     [HttpGet]
     public async Task<ActionResult<IncomeCategoryResults>> GetAllAsync()
     {
-        List<IncomeCategoryResult> results = await _db.IncomeCategories
+        List<IncomeCategoryResult> results = await _repo.Query<IncomeCategoryEntity>()
             .OrderBy(c => c.Name)
             .Select(c => new IncomeCategoryResult() { Id = c.Id, Name = c.Name, TaxArea = c.TaxArea })
             .ToListAsync();
@@ -60,7 +60,7 @@ public class IncomeCategoriesController : ControllerBase
         if (request.TaxArea != null && !Enum.IsDefined(request.TaxArea.Value))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Unknown tax area."));
 
-        IncomeCategoryEntity? existingCategory = await _db.IncomeCategories
+        IncomeCategoryEntity? existingCategory = await _repo.Query<IncomeCategoryEntity>()
             .IgnoreQueryFilters(QueryFilter.SOFT_DELETE)
             .FirstOrDefaultAsync(c => c.Name == name);
 
@@ -78,15 +78,15 @@ public class IncomeCategoriesController : ControllerBase
             Log.Information("IncomeCategoriesController: CreateAsync -> Restored soft-deleted income category with ID: {CategoryId}.", existingCategory.Id);
             existingCategory.DeletedAt = null;
             existingCategory.TaxArea = request.TaxArea ?? existingCategory.TaxArea;
-            _db.Update(existingCategory);
-            await _db.SaveChangesAsync();
+            _repo.Update(existingCategory);
+            await _repo.SaveChangesAsync();
 
             return Created("", ToResult(existingCategory));
         }
 
         IncomeCategoryEntity category = new() { Name = name, TaxArea = request.TaxArea ?? TaxArea.NON_PROFIT };
-        await _db.IncomeCategories.AddAsync(category);
-        await _db.SaveChangesAsync();
+        _repo.Add(category);
+        await _repo.SaveChangesAsync();
 
         Log.Information("IncomeCategoriesController: CreateAsync -> Income category with ID: {CategoryId} successfully created.", category.Id);
 
@@ -100,7 +100,7 @@ public class IncomeCategoriesController : ControllerBase
     {
         Log.Information("IncomeCategoriesController: UpdateAsync -> Try to update income category with ID: {CategoryId}", id);
 
-        IncomeCategoryEntity? category = await _db.IncomeCategories.FindAsync(id);
+        IncomeCategoryEntity? category = await _repo.Query<IncomeCategoryEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (category == null)
         {
             Log.Warning("IncomeCategoriesController: UpdateAsync -> Income category with ID: {CategoryId} not found.", id);
@@ -119,7 +119,7 @@ public class IncomeCategoriesController : ControllerBase
         if (request.TaxArea != null && !Enum.IsDefined(request.TaxArea.Value))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Unknown tax area."));
 
-        if (await _db.IncomeCategories.AnyAsync(c => c.Id != id && c.Name == name))
+        if (await _repo.Query<IncomeCategoryEntity>().AnyAsync(c => c.Id != id && c.Name == name))
         {
             return Conflict(new ApiResults.ErrorResults.ConflictResult(
                 errorCode: ApiErrorCodes.CONFLICT_RESOURCE_ALREADY_EXISTS,
@@ -129,7 +129,7 @@ public class IncomeCategoriesController : ControllerBase
 
         category.Name = name;
         category.TaxArea = request.TaxArea ?? category.TaxArea;
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
 
         Log.Information("IncomeCategoriesController: UpdateAsync -> Income category with ID: {CategoryId} successfully updated.", id);
 
@@ -142,7 +142,7 @@ public class IncomeCategoriesController : ControllerBase
     {
         Log.Information("IncomeCategoriesController: DeleteAsync -> Try to delete income category with ID: {CategoryId}", id);
 
-        IncomeCategoryEntity? category = await _db.IncomeCategories.FindAsync(id);
+        IncomeCategoryEntity? category = await _repo.Query<IncomeCategoryEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (category == null)
         {
             Log.Warning("IncomeCategoriesController: DeleteAsync -> Income category with ID: {CategoryId} not found.", id);
@@ -151,15 +151,15 @@ public class IncomeCategoriesController : ControllerBase
                 moreInfo: $"Income category with ID {id} not found."));
         }
 
-        if (await _db.Incomes.AnyAsync(i => i.CategoryId == category.Id && i.DeletedAt == null))
+        if (await _repo.Query<IncomeEntity>().AnyAsync(i => i.CategoryId == category.Id && i.DeletedAt == null))
         {
             Log.Warning("IncomeCategoriesController: DeleteAsync -> Income category with ID: {CategoryId} is still assigned to an income.", id);
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "Income category could not be deleted because it is assigned to an income."));
         }
 
-        _db.Remove(category);
-        await _db.SaveChangesAsync();
+        _repo.Remove(category);
+        await _repo.SaveChangesAsync();
 
         Log.Information("IncomeCategoriesController: DeleteAsync -> Income category with ID: {CategoryId} successfully deleted.", id);
 

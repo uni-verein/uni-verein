@@ -28,16 +28,16 @@ public class IncomeController : ControllerBase
 {
     private const string ManagerRoles = $"{nameof(UserRole.ADMIN)},{nameof(UserRole.FINANCIAL_MANAGER)}";
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly IncomeService _incomeService;
     private readonly AuditService _auditService;
     private readonly TimeProvider _timeProvider;
     private readonly BookingNumberService _bookingNumberService;
 
-    public IncomeController(AppDbContext db, IncomeService incomeService, AuditService auditService,
+    public IncomeController(TenantRepository repo, IncomeService incomeService, AuditService auditService,
         TimeProvider timeProvider, BookingNumberService bookingNumberService)
     {
-        _db = db;
+        _repo = repo;
         _incomeService = incomeService;
         _auditService = auditService;
         _timeProvider = timeProvider;
@@ -88,13 +88,13 @@ public class IncomeController : ControllerBase
             Paid = request.Paid ? _timeProvider.GetUtcNow() : null,
             PaymentDate = request.Paid ? IncomeService.ToUtcDate(request.PaymentDate ?? request.IncomeDate) : null
         };
-        await _db.Incomes.AddAsync(income);
+        _repo.Add(income);
 
         BookingNumberEntity? number = null;
         if (request.Paid)
             number = await _bookingNumberService.TryAssignIncomeAsync(income, income.PaymentDate!.Value);
         else
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
 
         await _auditService.LogAsync(AuditLogActions.CREATE, nameof(IncomeEntity),
             new { IncomeId = income.Id, income.CategoryId, income.Amount, Paid = request.Paid, income.PaymentDate, BookingNumber = number?.Number });
@@ -109,11 +109,11 @@ public class IncomeController : ControllerBase
     [HttpPut("{id}")]
     public async Task<ActionResult<IncomeRowResult>> UpdateAsync([FromRoute] Guid id, [FromBody] IncomeUpdateRequest request)
     {
-        IncomeEntity? income = await _db.Incomes.FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
+        IncomeEntity? income = await _repo.Query<IncomeEntity>().FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
         if (income == null)
             return NotFoundResult(id);
 
-        if (await _db.PaymentAcknowledgements.AnyAsync(x => x.IncomeId == id))
+        if (await _repo.Query<PaymentAcknowledgementEntity>().AnyAsync(x => x.IncomeId == id))
             return AcknowledgementConflict();
 
         (IncomeCategoryEntity? category, string? error) = await ValidateAsync(request.CategoryId, request.Payer, request.Amount, request.IncomeDate);
@@ -126,7 +126,7 @@ public class IncomeController : ControllerBase
         income.Description = NormalizeDescription(request.Description);
         income.Amount = request.Amount;
         income.IncomeDate = IncomeService.ToUtcDate(request.IncomeDate);
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.UPDATE, nameof(IncomeEntity),
             new { IncomeId = id, income.CategoryId, income.Amount });
         Log.Information("IncomeController: UpdateAsync -> Income {IncomeId} updated by {ActorId}.", id, HttpContext.GetActorId());
@@ -138,11 +138,11 @@ public class IncomeController : ControllerBase
     [HttpPost("{id}")]
     public async Task<IActionResult> MarkAsPaidAsync([FromRoute] Guid id, [FromBody] MarkPaidRequest request)
     {
-        IncomeEntity? income = await _db.Incomes.FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
+        IncomeEntity? income = await _repo.Query<IncomeEntity>().FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
         if (income == null)
             return NotFoundResult(id);
 
-        if (await _db.PaymentAcknowledgements.AnyAsync(x => x.IncomeId == id))
+        if (await _repo.Query<PaymentAcknowledgementEntity>().AnyAsync(x => x.IncomeId == id))
             return AcknowledgementConflict();
 
         string? bookingNumber = null;
@@ -163,7 +163,7 @@ public class IncomeController : ControllerBase
         {
             income.Paid = null;
             income.PaymentDate = null;
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
         }
 
         await _auditService.LogAsync(AuditLogActions.UPDATE, nameof(IncomeEntity),
@@ -178,15 +178,15 @@ public class IncomeController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteAsync([FromRoute] Guid id)
     {
-        IncomeEntity? income = await _db.Incomes.FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
+        IncomeEntity? income = await _repo.Query<IncomeEntity>().FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
         if (income == null)
             return NotFoundResult(id);
 
         if (income.Paid != null)
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Only open incomes can be deleted."));
 
-        _db.Incomes.Remove(income);
-        await _db.SaveChangesAsync();
+        _repo.Remove(income);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.SOFT_DELETE, nameof(IncomeEntity),
             new { IncomeId = id, income.Amount });
         Log.Information("IncomeController: DeleteAsync -> Income {IncomeId} soft-deleted by {ActorId}.", id, HttpContext.GetActorId());
@@ -198,12 +198,12 @@ public class IncomeController : ControllerBase
     [HttpPost("{id}/restore")]
     public async Task<IActionResult> RestoreAsync([FromRoute] Guid id)
     {
-        IncomeEntity? income = await _db.Incomes.FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt != null);
+        IncomeEntity? income = await _repo.Query<IncomeEntity>().FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt != null);
         if (income == null)
             return NotFoundResult(id);
 
         income.DeletedAt = null;
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.RESTORE, nameof(IncomeEntity),
             new { IncomeId = id, income.Amount });
         Log.Information("IncomeController: RestoreAsync -> Income {IncomeId} restored by {ActorId}.", id, HttpContext.GetActorId());
@@ -226,7 +226,7 @@ public class IncomeController : ControllerBase
         if (incomeDate == default)
             return (null, "IncomeDate is required.");
 
-        IncomeCategoryEntity? category = await _db.IncomeCategories.FirstOrDefaultAsync(c => c.Id == categoryId);
+        IncomeCategoryEntity? category = await _repo.Query<IncomeCategoryEntity>().FirstOrDefaultAsync(c => c.Id == categoryId);
         if (category == null)
             return (null, "A valid category is required.");
 

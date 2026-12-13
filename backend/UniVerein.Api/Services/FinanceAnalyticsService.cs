@@ -5,21 +5,22 @@ using Microsoft.EntityFrameworkCore;
 using UniVerein.Api.ApiResults.Finance;
 using UniVerein.Api.Models.Enums;
 using UniVerein.DAL.Data;
+using UniVerein.DAL.Entities;
 
 namespace UniVerein.Api.Services;
 
 public class FinanceAnalyticsService
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
 
-    public FinanceAnalyticsService(AppDbContext db)
+    public FinanceAnalyticsService(TenantRepository repo)
     {
-        _db = db;
+        _repo = repo;
     }
 
     public async Task<FinanceAnalyticsResult> GetAnalyticsAsync()
     {
-        List<FinanceAnalyticsRowResult> membership = await _db.Contributions
+        List<FinanceAnalyticsRowResult> membership = await _repo.Query<ContributionEntity>()
             .Where(x => x.DeletedAt == null && x.Paid != null && x.PaymentDate != null)
             .GroupBy(x => new { x.PaymentDate!.Value.Year, x.PaymentDate!.Value.Month })
             .Select(g => new FinanceAnalyticsRowResult
@@ -31,7 +32,7 @@ public class FinanceAnalyticsService
             })
             .ToListAsync();
 
-        List<FinanceAnalyticsRowResult> income = await _db.Incomes
+        List<FinanceAnalyticsRowResult> income = await _repo.Query<IncomeEntity>()
             .Where(x => x.DeletedAt == null && x.Paid != null && x.PaymentDate != null)
             .GroupBy(x => new
             {
@@ -51,7 +52,7 @@ public class FinanceAnalyticsService
             })
             .ToListAsync();
 
-        List<FinanceAnalyticsRowResult> expenses = await _db.Receipts
+        List<FinanceAnalyticsRowResult> expenses = await _repo.Query<ReceiptEntity>()
             .Where(x => x.DeletedAt == null && x.Paid != null && x.PaymentDate != null)
             .GroupBy(x => new
             {

@@ -22,16 +22,18 @@ public class FirmwareService
 {
     private readonly HttpClient _httpClient;
     private readonly IConfiguration _configuration;
-    private readonly AppDbContext _dbContext;
+    private readonly TenantRepository _repo;
+    private readonly GlobalRepository _globalRepo;
     private readonly MailService _mailService;
     private readonly CryptoService _crypto;
 
 
-    public FirmwareService(HttpClient httpClient, IConfiguration configuration, AppDbContext db, MailService mail, CryptoService crypto)
+    public FirmwareService(HttpClient httpClient, IConfiguration configuration, TenantRepository repo, GlobalRepository globalRepo, MailService mail, CryptoService crypto)
     {
         _httpClient = httpClient;
         _configuration = configuration;
-        _dbContext = db;
+        _repo = repo;
+        _globalRepo = globalRepo;
         _mailService = mail;
         _crypto = crypto;
 
@@ -80,7 +82,7 @@ public class FirmwareService
         Log.Information("FirmwareService: New version {LatestVersion} available (installed {CurrentVersion}).",
             latestVersion, currentVersion);
 
-        FirmwareVersionEntity? existingEntry = await _dbContext.FirmwareVersions.FirstOrDefaultAsync(f => f.Version == release.Name, cancellationToken);
+        FirmwareVersionEntity? existingEntry = await _globalRepo.Query<FirmwareVersionEntity>().FirstOrDefaultAsync(f => f.Version == release.Name, cancellationToken);
         FirmwareVersionEntity firmwareVersion;
 
         if (existingEntry == null)
@@ -93,15 +95,15 @@ public class FirmwareService
                 PublishedAt = release.PublishedAt ?? DateTimeOffset.UtcNow
             };
 
-            await _dbContext.FirmwareVersions.AddAsync(firmwareVersion, cancellationToken);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _globalRepo.Add(firmwareVersion);
+            await _repo.SaveChangesAsync(cancellationToken);
         }
         else
         {
             firmwareVersion = existingEntry;
         }
 
-        MailSettingsEntity? mailSettings = await _dbContext.MailSettings.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        MailSettingsEntity? mailSettings = await _repo.Query<MailSettingsEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
         if (mailSettings == null)
         {
             Log.Warning("FirmwareService: No mail settings configured, skipping notification about version {Version}.",
@@ -109,12 +111,12 @@ public class FirmwareService
             return;
         }
 
-        List<Guid> alreadyNotifiedUserIds = await _dbContext.FirmwareVersionNotifications
+        List<Guid> alreadyNotifiedUserIds = await _globalRepo.Query<FirmwareVersionNotificationEntity>()
             .Where(n => n.FirmwareVersionId == firmwareVersion.Id)
             .Select(n => n.UserId)
             .ToListAsync(cancellationToken);
 
-        List<UserEntity> adminsToNotify = await _dbContext.Users.Where(u => u.Role == UserRole.ADMIN && !alreadyNotifiedUserIds.Contains(u.Id)).ToListAsync(cancellationToken);
+        List<UserEntity> adminsToNotify = await _repo.Query<UserEntity>().Where(u => u.Role == UserRole.ADMIN && !alreadyNotifiedUserIds.Contains(u.Id)).ToListAsync(cancellationToken);
 
         if (!adminsToNotify.Any())
         {
@@ -139,14 +141,14 @@ public class FirmwareService
             {
                 await _mailService.SendEmailsAsync([new Recipient() { Email = email }], request, "123456789");
 
-                _dbContext.FirmwareVersionNotifications.Add(new FirmwareVersionNotificationEntity()
+                _globalRepo.Add(new FirmwareVersionNotificationEntity()
                 {
                     FirmwareVersionId = firmwareVersion.Id,
                     FirmwareVersion = firmwareVersion,
                     UserId = admin.Id,
                     User = admin
                 });
-                await _dbContext.SaveChangesAsync(cancellationToken);
+                await _repo.SaveChangesAsync(cancellationToken);
 
                 Log.Information("FirmwareService: Admin {UserId} notified about version {Version}.", admin.Id, firmwareVersion.Version);
             }

@@ -55,18 +55,18 @@ public class LoginNotificationBackgroundService : BackgroundService
     private async Task SendAsync(LoginNotificationJob job)
     {
         using IServiceScope scope = _scopeFactory.CreateTenantScope(job.TenantId);
-        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         CryptoService crypto = scope.ServiceProvider.GetRequiredService<CryptoService>();
+        TenantRepository repo = scope.ServiceProvider.GetRequiredService<TenantRepository>();
         MailService mailService = scope.ServiceProvider.GetRequiredService<MailService>();
 
-        MailSettingsEntity? mailSettings = await db.MailSettings.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        MailSettingsEntity? mailSettings = await repo.Query<MailSettingsEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
         if (mailSettings == null)
         {
             Log.Warning("LoginNotificationBackgroundService: No mail settings configured, skipping new device mail.");
             return;
         }
 
-        UserEntity? user = await db.Users.FirstOrDefaultAsync(u => u.Id == job.UserId);
+        UserEntity? user = await repo.Query<UserEntity>().FirstOrDefaultAsync(u => u.Id == job.UserId);
         string email = crypto.Decrypt(user?.Email) ?? string.Empty;
         if (user == null || string.IsNullOrWhiteSpace(email))
         {
@@ -74,7 +74,7 @@ public class LoginNotificationBackgroundService : BackgroundService
             return;
         }
 
-        string? baseUrl = await db.WebPageConfigs.Select(c => c.PublicBaseUrl).FirstOrDefaultAsync();
+        string? baseUrl = await repo.Query<WebPageConfigEntity>().Select(c => c.PublicBaseUrl).FirstOrDefaultAsync();
         string? link = string.IsNullOrWhiteSpace(baseUrl) ? null : baseUrl.TrimEnd('/');
 
         EmailRequest request = LoginNotificationMailBuilder.Build(user.Username, job, link);

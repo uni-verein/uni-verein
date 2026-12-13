@@ -25,13 +25,13 @@ namespace UniVerein.Api.Controllers;
 public class SepaController : ControllerBase
 {
     private readonly SepaService _sepa;
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CryptoService _cryptoService;
 
-    public SepaController(SepaService sepa, AppDbContext db, CryptoService cryptoService)
+    public SepaController(SepaService sepa, TenantRepository repo, CryptoService cryptoService)
     {
         _sepa = sepa;
-        _db = db;
+        _repo = repo;
         _cryptoService = cryptoService;
     }
 
@@ -39,7 +39,7 @@ public class SepaController : ControllerBase
     [HttpGet("export/{id}")]
     public async Task<ActionResult<byte[]>> Export(Guid id)
     {
-        CreditorConfigEntity? creditorConfig = await _db.CreditorConfigs.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        CreditorConfigEntity? creditorConfig = await _repo.Query<CreditorConfigEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
         if (creditorConfig == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Bank details not found",
@@ -94,7 +94,7 @@ public class SepaController : ControllerBase
     public async Task<ActionResult<AllSepaExportInfoResults>> Exports(
         [FromQuery] ContributionInfoQuery contributionInfoQuery)
     {
-        IQueryable<SepaExportInfoResult> query = _db.SepaExports
+        IQueryable<SepaExportInfoResult> query = _repo.Query<SepaExportEntity>()
             .Where(x => x.DeletedAt == null)
             .OrderByDescending(x => x.CreatedAt)
             .Select(x => new SepaExportInfoResult()

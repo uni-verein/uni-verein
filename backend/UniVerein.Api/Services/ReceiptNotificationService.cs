@@ -14,13 +14,13 @@ namespace UniVerein.Api.Services;
 
 public class ReceiptNotificationService
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly MailService _mailService;
     private readonly CryptoService _crypto;
 
-    public ReceiptNotificationService(AppDbContext db, MailService mailService, CryptoService crypto)
+    public ReceiptNotificationService(TenantRepository repo, MailService mailService, CryptoService crypto)
     {
-        _db = db;
+        _repo = repo;
         _mailService = mailService;
         _crypto = crypto;
     }
@@ -30,19 +30,19 @@ public class ReceiptNotificationService
         if (creator.Role == UserRole.FINANCIAL_MANAGER)
             return;
 
-        MailSettingsEntity? mailSettings = await _db.MailSettings.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        MailSettingsEntity? mailSettings = await _repo.Query<MailSettingsEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
         if (mailSettings == null)
         {
             Log.Warning("ReceiptNotificationService: No mail settings configured, skipping receipt notification.");
             return;
         }
 
-        List<Guid> optedOutUserIds = await _db.UserSettings
+        List<Guid> optedOutUserIds = await _repo.Query<UserSettingEntity>()
             .Where(s => s.Type == UserSettingType.RECEIPT_NOTIFICATION && !s.Enabled)
             .Select(s => s.UserId)
             .ToListAsync();
 
-        List<UserEntity> recipients = await _db.Users
+        List<UserEntity> recipients = await _repo.Query<UserEntity>()
             .Where(u => u.Role == UserRole.FINANCIAL_MANAGER && !optedOutUserIds.Contains(u.Id))
             .ToListAsync();
 
