@@ -14,13 +14,13 @@ namespace UniVerein.Api.Services;
 public class BackupService
 {
     private readonly IConfiguration _config;
-    private readonly AppDbContext _context;
+    private readonly DatabaseAdministration _database;
     private readonly ReceiptService _receiptService;
 
-    public BackupService(IConfiguration config, AppDbContext context, ReceiptService receiptService)
+    public BackupService(IConfiguration config, DatabaseAdministration database, ReceiptService receiptService)
     {
         _config = config;
-        _context = context;
+        _database = database;
         _receiptService = receiptService;
     }
 
@@ -101,7 +101,7 @@ public class BackupService
         if (process.ExitCode != 0)
             throw new Exception($"Restore failed: {errors}");
 
-        await _context.Database.MigrateAsync();
+        await _database.MigrateAsync();
 
         return true;
     }

@@ -40,7 +40,7 @@ public class ReceiptsController : ControllerBase
     private static readonly TimeSpan EditWindow = TimeSpan.FromMinutes(15);
     private const long MaxCreateRequestSizeBytes = 100L * 1024 * 1024;
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly ReceiptService _receiptService;
     private readonly ReceiptNotificationService _receiptNotificationService;
     private readonly AuditService _auditService;
@@ -50,11 +50,11 @@ public class ReceiptsController : ControllerBase
     private readonly bool _isAdmin;
     private readonly bool _isPrivileged;
 
-    public ReceiptsController(AppDbContext db, ReceiptService receiptService,
+    public ReceiptsController(TenantRepository repo, ReceiptService receiptService,
         ReceiptNotificationService receiptNotificationService, AuditService auditService,
         TimeProvider timeProvider, BookingNumberService bookingNumberService, IHttpContextAccessor http)
     {
-        _db = db;
+        _repo = repo;
         _receiptService = receiptService;
         _receiptNotificationService = receiptNotificationService;
         _auditService = auditService;
@@ -74,7 +74,7 @@ public class ReceiptsController : ControllerBase
     public async Task<IActionResult> ExportAsync([FromQuery] DateTime? dateFrom,
         [FromQuery] DateTime? dateTo, [FromQuery] Guid? categoryId)
     {
-        IQueryable<ReceiptEntity> query = _db.Receipts
+        IQueryable<ReceiptEntity> query = _repo.Query<ReceiptEntity>()
             .Include(r => r.User)
             .Include(r => r.Category)
             .Include(r => r.Files)
@@ -141,7 +141,7 @@ public class ReceiptsController : ControllerBase
             return BadRequest(
                 new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Offset and/or Limit must be greater than or equal to 1."));
 
-        IQueryable<ReceiptEntity> receiptQuery = _db.Receipts
+        IQueryable<ReceiptEntity> receiptQuery = _repo.Query<ReceiptEntity>()
             .Include(r => r.User)
             .Include(r => r.Category)
             .Include(r => r.Files)
@@ -185,7 +185,7 @@ public class ReceiptsController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<ReceiptResult>> GetAsync([FromRoute] Guid id)
     {
-        ReceiptEntity? receipt = await _db.Receipts
+        ReceiptEntity? receipt = await _repo.Query<ReceiptEntity>()
             .Include(r => r.User)
             .Include(r => r.Category)
             .Include(r => r.Files)
@@ -207,7 +207,7 @@ public class ReceiptsController : ControllerBase
     [HttpGet("{id}/files/{fileId}")]
     public async Task<ActionResult<byte[]>> GetFileAsync([FromRoute] Guid id, [FromRoute] Guid fileId)
     {
-        ReceiptEntity? receipt = await _db.Receipts.FirstOrDefaultAsync(r => r.Id == id);
+        ReceiptEntity? receipt = await _repo.Query<ReceiptEntity>().FirstOrDefaultAsync(r => r.Id == id);
         if (receipt == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Receipt not found.",
@@ -218,7 +218,7 @@ public class ReceiptsController : ControllerBase
                 errorMessage: "Receipt not found.",
                 moreInfo: $"No receipt with the ID {id} could be found."));
 
-        ReceiptFileEntity? receiptFile = await _db.ReceiptFiles
+        ReceiptFileEntity? receiptFile = await _repo.Query<ReceiptFileEntity>()
             .FirstOrDefaultAsync(i => i.Id == fileId && i.ReceiptId == id);
         if (receiptFile == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
@@ -258,7 +258,7 @@ public class ReceiptsController : ControllerBase
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "ReceiptDate is required."));
 
         if (request.CategoryId != null &&
-            !await _db.ReceiptCategories.AnyAsync(c => c.Id == request.CategoryId))
+            !await _repo.Query<ReceiptCategoryEntity>().AnyAsync(c => c.Id == request.CategoryId))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Category not found."));
 
         Dictionary<IFormFile, string> sniffedContentTypes = new();
@@ -283,7 +283,7 @@ public class ReceiptsController : ControllerBase
                 errorMessage: "Only admins or financial managers may set the payment method.",
                 moreInfo: "The payment method can only be selected by ADMIN or FINANCIAL_MANAGER."));
 
-        UserEntity? user = await _db.Users.FindAsync(_currentUserId);
+        UserEntity? user = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == _currentUserId);
         if (user == null)
             return Unauthorized();
 
@@ -299,7 +299,7 @@ public class ReceiptsController : ControllerBase
             Description = request.Description,
             PaymentMethod = request.PaymentMethod
         };
-        await _db.Receipts.AddAsync(receipt);
+        _repo.Add(receipt);
 
         if (request.Files != null)
         {
@@ -308,10 +308,10 @@ public class ReceiptsController : ControllerBase
             {
                 ReceiptFileEntity receiptFile =
                     await _receiptService.SaveFileAsync(receipt, file, sniffedContentTypes[file], position++);
-                await _db.ReceiptFiles.AddAsync(receiptFile);
+                _repo.Add(receiptFile);
             }
         }
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
 
         await _auditService.LogAsync(AuditLogActions.CREATE, nameof(ReceiptEntity),
             new { ReceiptId = receipt.Id, receipt.Amount, receipt.ReceiptDate });
@@ -320,7 +320,7 @@ public class ReceiptsController : ControllerBase
 
         await _receiptNotificationService.NotifyFinancialManagersAsync(receipt, user);
 
-        ReceiptEntity saved = await _db.Receipts
+        ReceiptEntity saved = await _repo.Query<ReceiptEntity>()
             .Include(r => r.User)
             .Include(r => r.Category)
             .Include(r => r.Files)
@@ -332,7 +332,7 @@ public class ReceiptsController : ControllerBase
     [HttpPatch("{id}")]
     public async Task<ActionResult<ReceiptResult>> UpdateAsync([FromRoute] Guid id, [FromBody] UpdateReceiptRequest request)
     {
-        ReceiptEntity? receipt = await _db.Receipts
+        ReceiptEntity? receipt = await _repo.Query<ReceiptEntity>()
             .Include(r => r.User)
             .Include(r => r.Category)
             .Include(r => r.Files)
@@ -381,7 +381,7 @@ public class ReceiptsController : ControllerBase
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "ReceiptDate must not be empty."));
 
         if (request.CategoryId != null &&
-            !await _db.ReceiptCategories.AnyAsync(c => c.Id == request.CategoryId))
+            !await _repo.Query<ReceiptCategoryEntity>().AnyAsync(c => c.Id == request.CategoryId))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Category not found."));
 
         if (request.Amount != null)
@@ -397,15 +397,15 @@ public class ReceiptsController : ControllerBase
         if (request.PaymentMethod != null)
             receipt.PaymentMethod = request.PaymentMethod;
 
-        _db.Update(receipt);
-        await _db.SaveChangesAsync();
+        _repo.Update(receipt);
+        await _repo.SaveChangesAsync();
 
         await _auditService.LogAsync(AuditLogActions.UPDATE, nameof(ReceiptEntity),
             new { ReceiptId = id, receipt.Amount, receipt.ReceiptDate });
 
         Log.Information("ReceiptsController: UpdateAsync -> Receipt {ReceiptId} updated by {ActorId}.", receipt.Id, _currentUserId);
 
-        ReceiptEntity updated = await _db.Receipts
+        ReceiptEntity updated = await _repo.Query<ReceiptEntity>()
             .Include(r => r.User)
             .Include(r => r.Category)
             .Include(r => r.Files)
@@ -418,7 +418,7 @@ public class ReceiptsController : ControllerBase
     [HttpPost("{id}/pay")]
     public async Task<IActionResult> MarkAsPaidAsync([FromRoute] Guid id, [FromBody] MarkReceiptPaidRequest request)
     {
-        ReceiptEntity? receipt = await _db.Receipts.FirstOrDefaultAsync(r => r.Id == id);
+        ReceiptEntity? receipt = await _repo.Query<ReceiptEntity>().FirstOrDefaultAsync(r => r.Id == id);
         if (receipt == null || receipt.DeletedAt != null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Receipt not found.",
@@ -439,7 +439,7 @@ public class ReceiptsController : ControllerBase
         receipt.PaymentMethod = effectivePaymentMethod;
         receipt.Paid = _timeProvider.GetUtcNow();
         receipt.PaymentDate = paymentDate;
-        _db.Update(receipt);
+        _repo.Update(receipt);
 
         BookingNumberEntity? number = await _bookingNumberService.TryAssignReceiptAsync(receipt, paymentDate);
         if (number == null)
@@ -460,7 +460,7 @@ public class ReceiptsController : ControllerBase
     {
         Log.Information($"ReceiptsController: RestoreAsync -> Try to restore receipt with ID: {id}");
 
-        ReceiptEntity? receipt = await _db.Receipts.FindAsync(id);
+        ReceiptEntity? receipt = await _repo.Query<ReceiptEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (receipt == null)
         {
             Log.Warning($"ReceiptsController: RestoreAsync -> Receipt with ID: {id} not found.");
@@ -470,8 +470,8 @@ public class ReceiptsController : ControllerBase
         }
 
         receipt.DeletedAt = null;
-        _db.Update(receipt);
-        await _db.SaveChangesAsync();
+        _repo.Update(receipt);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.RESTORE, nameof(ReceiptEntity),
             new { ReceiptId = id, receipt.Amount });
 
@@ -494,7 +494,7 @@ public class ReceiptsController : ControllerBase
 
     private async Task<IActionResult> DeleteReceiptAsync(Guid id, bool hardDelete)
     {
-        ReceiptEntity? receipt = await _db.Receipts.Include(r => r.Files).FirstOrDefaultAsync(r => r.Id == id);
+        ReceiptEntity? receipt = await _repo.Query<ReceiptEntity>().Include(r => r.Files).FirstOrDefaultAsync(r => r.Id == id);
         if (receipt == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Receipt not found.",
@@ -510,16 +510,16 @@ public class ReceiptsController : ControllerBase
                 errorMessage: "Receipt has already been marked as paid and can no longer be deleted.",
                 moreInfo: $"Receipt {id} is locked because it has been marked as paid."));
 
-        _db.Remove(receipt);
+        _repo.Remove(receipt);
 
         if (hardDelete)
         {
             _receiptService.DeleteFiles(receipt.Files);
-            await _db.ForceSaveChangesAsync();
+            await _repo.ForceSaveChangesAsync();
         }
         else
         {
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
         }
 
         await _auditService.LogAsync(hardDelete ? AuditLogActions.DELETE : AuditLogActions.SOFT_DELETE, nameof(ReceiptEntity),

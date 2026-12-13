@@ -21,12 +21,12 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class CalendarSettingsController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly AuditService _auditService;
 
-    public CalendarSettingsController(AppDbContext db, AuditService auditService)
+    public CalendarSettingsController(TenantRepository repo, AuditService auditService)
     {
-        _db = db;
+        _repo = repo;
         _auditService = auditService;
     }
 
@@ -34,18 +34,19 @@ public class CalendarSettingsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<CalendarSettingsResult>> GetAsync()
     {
-        return Ok(ToResult(await CalendarPublicService.GetSettingsAsync(_db)));
+        return Ok(ToResult(await CalendarPublicService.GetSettingsAsync(_repo)));
     }
 
     [Authorize(Roles = nameof(UserRole.ADMIN))]
     [HttpPut]
     public async Task<ActionResult<CalendarSettingsResult>> UpdateAsync([FromBody] CalendarSettingsRequest request)
     {
-        CalendarSettingsEntity? settings = await _db.CalendarSettings.FirstOrDefaultAsync(s => s.DeletedAt == null);
+        CalendarSettingsEntity? settings = await _repo.Query<CalendarSettingsEntity>().FirstOrDefaultAsync(s => s.DeletedAt == null);
+        bool isNew = settings == null;
         if (settings == null)
         {
             settings = new CalendarSettingsEntity();
-            await _db.CalendarSettings.AddAsync(settings);
+            _repo.Add(settings);
         }
 
         settings.PublicCalendarEnabled = request.PublicCalendarEnabled;
@@ -55,7 +56,19 @@ public class CalendarSettingsController : ControllerBase
         else if (request.RegenerateKey || string.IsNullOrEmpty(settings.PublicCalendarKey))
             settings.PublicCalendarKey = CalendarPublicService.NewKey();
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _repo.SaveChangesAsync();
+        }
+        catch (DbUpdateException) when (isNew)
+        {
+            _repo.ClearChangeTracker();
+            if (!await _repo.Query<CalendarSettingsEntity>().AnyAsync(s => s.DeletedAt == null))
+                throw;
+
+            return await UpdateAsync(request);
+        }
+
         await _auditService.LogAsync(AuditLogActions.UPDATE, nameof(CalendarSettingsEntity), new
         {
             settings.PublicCalendarEnabled,

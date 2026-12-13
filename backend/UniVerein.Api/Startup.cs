@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using UniVerein.Api.Services;
 using UniVerein.Api.Services.Sepa;
 using UniVerein.DAL.Data;
+using UniVerein.DAL.Entities;
 using UniVerein.DAL.Entities.Enums;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -52,16 +53,15 @@ namespace UniVerein.Api
 
             string? connectionString = _configuration.GetConnectionString("Default");
 
-            if (!string.IsNullOrEmpty(connectionString))
-            {
-                services.AddDbContext<AppDbContext>(opt =>
+            services.AddUniVereinData(string.IsNullOrEmpty(connectionString)
+                ? null
+                : opt =>
                 {
                     if (connectionString.Contains("Data Source"))
                         opt.UseSqlite(connectionString);
                     else
                         opt.UseNpgsql(connectionString);
                 });
-            }
 
             services.AddScoped<TenantContext>();
             services.AddScoped<ITenantProvider>(sp => sp.GetRequiredService<TenantContext>());
@@ -88,6 +88,7 @@ namespace UniVerein.Api
             services.AddSingleton<AcknowledgementPdfService>();
             services.AddScoped<ReceiptNotificationService>();
             services.AddScoped<ReferenceDataService>();
+            services.AddScoped<IReferenceDataSeeder, ReferenceDataSeeder>();
             services.AddScoped<PendingSelfEnrollmentService>();
             services.AddScoped<SelfEnrollmentNotificationService>();
             services.AddScoped<CalendarNotificationService>();
@@ -143,11 +144,11 @@ namespace UniVerein.Api
                                 Enum.TryParse(roleClaim, out UserRole role) && Enum.IsDefined(role) &&
                                 int.TryParse(sessionVersionClaim, out int sessionVersion))
                             {
-                                AppDbContext db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                                TenantRepository tenantRepo = context.HttpContext.RequestServices.GetRequiredService<TenantRepository>();
                                 string? tenantClaim = context.Principal?.FindFirst(JwtService.TenantClaim)?.Value;
                                 bool tenantMatches = tenantClaim == null ||
-                                                     (Guid.TryParse(tenantClaim, out Guid tokenTenantId) && tokenTenantId == db.CurrentTenantId);
-                                valid = tenantMatches && await db.Users.AnyAsync(u =>
+                                                     (Guid.TryParse(tenantClaim, out Guid tokenTenantId) && tokenTenantId == tenantRepo.CurrentTenantId);
+                                valid = tenantMatches && await tenantRepo.Query<UserEntity>().AnyAsync(u =>
                                     u.Id == userId && u.Role == role && u.SessionVersion == sessionVersion);
                             }
 

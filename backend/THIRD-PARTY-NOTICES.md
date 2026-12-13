@@ -1,6 +1,6 @@
 # Third-Party Notices (Backend)
 
-Generated automatically on 2026-12-02
+Generated automatically on 2026-12-13
 
 | Package | Version | License |
 |---------|---------|---------|
@@ -43,6 +43,7 @@ Generated automatically on 2026-12-02
 | Microsoft.Build.Framework | 18.0.2 | MIT |
 | Microsoft.CSharp | 4.7.0 | MIT |
 | Microsoft.CodeAnalysis.Analyzers | 3.11.0 | MIT |
+| Microsoft.CodeAnalysis.BannedApiAnalyzers | 5.6.0 | MIT |
 | Microsoft.CodeAnalysis.CSharp | 5.0.0 | MIT |
 | Microsoft.CodeAnalysis.CSharp.Workspaces | 5.0.0 | MIT |
 | Microsoft.CodeAnalysis.Common | 5.0.0 | MIT |

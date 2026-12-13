@@ -8,8 +8,8 @@ public class FakeMailService : MailService
 {
     public List<(string To, string Subject, string Body)> SentMails { get; } = new();
 
-    public FakeMailService(AppDbContext db, CryptoService crypto, IHubContext<EmailProgressHub> hubContext) : base(db,
-        crypto, hubContext)
+    public FakeMailService(TenantRepository repo, CryptoService crypto, IHubContext<EmailProgressHub> hubContext) : base(
+        repo, crypto, hubContext)
     {
     }
 

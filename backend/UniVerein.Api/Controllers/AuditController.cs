@@ -5,6 +5,7 @@ using UniVerein.Api.Query;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UniVerein.DAL.Data;
+using UniVerein.DAL.Entities;
 using UniVerein.DAL.Entities.Enums;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.EntityFrameworkCore;
@@ -17,11 +18,11 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class AuditController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
 
-    public AuditController(AppDbContext db)
+    public AuditController(TenantRepository repo)
     {
-        _db = db;
+        _repo = repo;
     }
 
     [HttpGet]
@@ -30,7 +31,7 @@ public class AuditController : ControllerBase
         if (auditLogQuery.Offset < 0 || auditLogQuery.Limit < 1)
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Offset and/or Limit must be greater than or equal to 1."));
 
-        IQueryable<AuditLogResult> logs = _db.AuditLogs
+        IQueryable<AuditLogResult> logs = _repo.Query<AuditLogEntity>()
             .IgnoreQueryFilters(QueryFilter.SOFT_DELETE)
             .OrderByDescending(a => a.CreatedAt)
             .Select(x => new AuditLogResult()

@@ -17,7 +17,7 @@ namespace UniVerein.DAL.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -62,9 +62,10 @@ namespace UniVerein.DAL.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "CreatedAt")
+                        .IsDescending(false, true);
 
                     b.ToTable("AuditLogs");
                 });
@@ -286,9 +287,7 @@ namespace UniVerein.DAL.Migrations
 
                     b.HasIndex("OwnerUserId");
 
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("StartAt", "SeriesEndAt");
+                    b.HasIndex("TenantId", "StartAt", "SeriesEndAt");
 
                     b.ToTable("CalendarEvents");
                 });
@@ -496,6 +495,10 @@ namespace UniVerein.DAL.Migrations
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex(new[] { "TenantId" }, "IX_CalendarSettings_tenant_id_active")
+                        .IsUnique()
+                        .HasFilter("deleted_at IS NULL");
+
                     b.ToTable("CalendarSettings");
                 });
 
@@ -546,7 +549,9 @@ namespace UniVerein.DAL.Migrations
 
                     b.HasIndex("MemberId");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "DueDate");
+
+                    b.HasIndex("TenantId", "MemberId");
 
                     b.ToTable("Contributions");
                 });
@@ -575,6 +580,10 @@ namespace UniVerein.DAL.Migrations
                         .HasColumnType("text")
                         .HasColumnName("interval");
 
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_default");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -587,6 +596,10 @@ namespace UniVerein.DAL.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex(new[] { "TenantId" }, "IX_ContributionPlans_tenant_id_default")
+                        .IsUnique()
+                        .HasFilter("is_default AND deleted_at IS NULL");
 
                     b.ToTable("ContributionPlans");
                 });
@@ -655,6 +668,10 @@ namespace UniVerein.DAL.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex(new[] { "TenantId" }, "IX_CreditorConfigs_tenant_id_active")
+                        .IsUnique()
+                        .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("CreditorConfigs");
                 });
@@ -862,7 +879,7 @@ namespace UniVerein.DAL.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "IncomeDate");
 
                     b.ToTable("Incomes");
                 });
@@ -972,6 +989,10 @@ namespace UniVerein.DAL.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex(new[] { "TenantId" }, "IX_MailSettings_tenant_id_active")
+                        .IsUnique()
+                        .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("MailSettings");
                 });
@@ -1171,7 +1192,7 @@ namespace UniVerein.DAL.Migrations
 
                     b.HasIndex("MemberCategoryId");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "MemberNumber");
 
                     b.ToTable("Members");
                 });
@@ -1233,9 +1254,10 @@ namespace UniVerein.DAL.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("UserId");
 
-                    b.HasIndex("UserId", "ReadAt");
+                    b.HasIndex("TenantId", "UserId", "CreatedAt")
+                        .IsDescending(false, false, true);
 
                     b.ToTable("Notifications");
                 });
@@ -1586,9 +1608,9 @@ namespace UniVerein.DAL.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "ReceiptDate");
 
                     b.ToTable("Receipts");
                 });
@@ -1936,6 +1958,10 @@ namespace UniVerein.DAL.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex(new[] { "TenantId" }, "IX_WebPageConfigs_tenant_id_active")
+                        .IsUnique()
+                        .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("web_page_config");
                 });

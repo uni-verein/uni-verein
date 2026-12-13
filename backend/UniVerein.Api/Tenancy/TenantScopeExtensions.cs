@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using UniVerein.DAL.Data;
+using UniVerein.DAL.Entities;
 
 namespace UniVerein.Api.Tenancy;
 
@@ -19,8 +20,7 @@ public static class TenantScopeExtensions
         List<Guid> tenantIds;
         using (IServiceScope scope = scopeFactory.CreateScope())
         {
-            AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            tenantIds = await db.Tenants
+            tenantIds = await scope.ServiceProvider.GetRequiredService<GlobalRepository>().Query<TenantEntity>()
                 .Where(t => t.DeletedAt == null)
                 .Select(t => t.Id)
                 .ToListAsync(cancellationToken);

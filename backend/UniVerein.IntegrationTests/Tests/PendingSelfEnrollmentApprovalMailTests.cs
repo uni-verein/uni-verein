@@ -211,14 +211,14 @@ public class PendingSelfEnrollmentApprovalMailTests : IntegrationTestBase
         mockClients.Setup(c => c.Client(It.IsAny<string>())).Returns(mockClientProxy.Object);
         mockHubContext.Setup(h => h.Clients).Returns(mockClients.Object);
 
-        MailService mailService = new(db, _cryptoService, mockHubContext.Object, new FakeImapClient());
+        MailService mailService = new(new TenantRepository(db), _cryptoService, mockHubContext.Object, new FakeImapClient());
         MemberService memberService = GetService<MemberService>();
         SelfEnrollmentNotificationService notificationService =
-            new(db, mailService, _cryptoService);
+            new(new TenantRepository(db), mailService, _cryptoService);
         AuditService auditService = GetService<AuditService>();
         TimeProvider timeProvider = GetService<TimeProvider>();
 
-        return new PendingSelfEnrollmentService(db, _cryptoService, memberService, mailService, notificationService,
+        return new PendingSelfEnrollmentService(new TenantRepository(db), _cryptoService, memberService, mailService, notificationService,
             auditService, timeProvider);
     }
 

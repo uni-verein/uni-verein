@@ -9,6 +9,7 @@ using UniVerein.Api.ApiResults;
 using UniVerein.Api.Extensions;
 using UniVerein.Api.Services;
 using UniVerein.Api.Services.Demo;
+using UniVerein.Api.Tenancy;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
 using UniVerein.DAL.Entities.Enums;
@@ -171,16 +172,74 @@ public class DemoDataServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ResetAsync_WithOneTenant_ReturnsTrue()
+    {
+        // Act
+        bool result = await TryResetAsync(_demoFactory);
+
+        // Assert
+        result.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResetAsync_WithSecondTenant_DeletesNothing(bool secondTenantDeleted)
+    {
+        // Arrange
+        await ResetAsync(_demoFactory);
+        string strayFile = Path.Combine(_receiptsDirectory, Guid.NewGuid().ToString());
+        await File.WriteAllTextAsync(strayFile, "other tenant");
+
+        Guid otherTenant = Guid.NewGuid();
+        using (IServiceScope scope = _demoFactory.Services.CreateScope())
+        {
+            AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Tenants.Add(new TenantEntity
+            {
+                Id = otherTenant,
+                Name = "Other",
+                DeletedAt = secondTenantDeleted ? DateTimeOffset.UtcNow : null
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using (IServiceScope scope = _demoFactory.Services.GetRequiredService<IServiceScopeFactory>().CreateTenantScope(otherTenant))
+        {
+            AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Incomes.Add(new IncomeEntity { Payer = "Other tenant", Amount = 1, IncomeDate = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        // Act
+        bool result = await TryResetAsync(_demoFactory);
+
+        // Assert
+        result.ShouldBeFalse();
+        using (IServiceScope scope = _demoFactory.Services.CreateScope())
+        {
+            AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Tenants.CountAsync()).ShouldBe(2);
+            (await db.Users.CountAsync()).ShouldBe(3);
+            (await db.Members.CountAsync()).ShouldBe(DemoDataService.MemberCount);
+            (await db.Incomes.CountAsync()).ShouldBe(DemoDataService.IncomeCount);
+        }
+
+        using (IServiceScope scope = _demoFactory.Services.GetRequiredService<IServiceScopeFactory>().CreateTenantScope(otherTenant))
+        {
+            AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Incomes.SingleAsync()).Payer.ShouldBe("Other tenant");
+        }
+
+        File.Exists(strayFile).ShouldBeTrue();
+        Directory.GetFiles(_receiptsDirectory).Length.ShouldBe(DemoDataService.ReceiptCount + 1);
+    }
+
+    [Fact]
     public async Task WebPageConfig_ReportsTheDemoFlag()
     {
         // Arrange
         await ResetAsync(_demoFactory);
-        using (IServiceScope scope = _baseFactory.Services.CreateScope())
-        {
-            AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.WebPageConfigs.Add(new WebPageConfigEntity { PageName = "Test" });
-            await db.SaveChangesAsync();
-        }
 
         // Act
         WebPageConfigResult? demo = await _demoFactory.CreateClient()
@@ -208,8 +267,13 @@ public class DemoDataServiceTests : IAsyncLifetime
 
     private static async Task ResetAsync(WebApplicationFactory<Startup> factory)
     {
+        (await TryResetAsync(factory)).ShouldBeTrue();
+    }
+
+    private static async Task<bool> TryResetAsync(WebApplicationFactory<Startup> factory)
+    {
         using IServiceScope scope = factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<DemoDataService>().ResetAsync();
+        return await scope.ServiceProvider.GetRequiredService<DemoDataService>().ResetAsync();
     }
 
     private static void AssertUser(List<UserEntity> users, string username, string password, UserRole role)

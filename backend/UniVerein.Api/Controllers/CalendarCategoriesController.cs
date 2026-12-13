@@ -22,17 +22,17 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class CalendarCategoriesController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
 
-    public CalendarCategoriesController(AppDbContext db)
+    public CalendarCategoriesController(TenantRepository repo)
     {
-        _db = db;
+        _repo = repo;
     }
 
     [HttpGet]
     public async Task<ActionResult<CalendarCategoryResults>> GetAllAsync()
     {
-        List<CalendarCategoryResult> results = await _db.CalendarCategories
+        List<CalendarCategoryResult> results = await _repo.Query<CalendarCategoryEntity>()
             .OrderBy(c => c.Name)
             .Select(c => ToResult(c))
             .ToListAsync();
@@ -47,7 +47,7 @@ public class CalendarCategoriesController : ControllerBase
         Log.Information($"CalendarCategoriesController: CreateAsync -> Try to create a calendar category: {request.Name}");
 
         string name = request.Name.Trim();
-        CalendarCategoryEntity? existingCategory = await _db.CalendarCategories
+        CalendarCategoryEntity? existingCategory = await _repo.Query<CalendarCategoryEntity>()
             .IgnoreQueryFilters(QueryFilter.SOFT_DELETE)
             .FirstOrDefaultAsync(c => c.Name == name);
 
@@ -59,15 +59,15 @@ public class CalendarCategoriesController : ControllerBase
             existingCategory.DeletedAt = null;
             existingCategory.Color = request.Color;
             existingCategory.IsPublic = request.IsPublic;
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
 
             Log.Information($"CalendarCategoriesController: CreateAsync -> Restored soft-deleted calendar category with ID: {existingCategory.Id}.");
             return Created("", ToResult(existingCategory));
         }
 
         CalendarCategoryEntity category = new() { Name = name, Color = request.Color, IsPublic = request.IsPublic };
-        await _db.CalendarCategories.AddAsync(category);
-        await _db.SaveChangesAsync();
+        _repo.Add(category);
+        await _repo.SaveChangesAsync();
 
         Log.Information($"CalendarCategoriesController: CreateAsync -> Calendar category with ID: {category.Id} successfully created.");
         return Created("", ToResult(category));
@@ -80,18 +80,18 @@ public class CalendarCategoriesController : ControllerBase
     {
         Log.Information($"CalendarCategoriesController: UpdateAsync -> Try to update calendar category with ID: {id}");
 
-        CalendarCategoryEntity? category = await _db.CalendarCategories.FindAsync(id);
+        CalendarCategoryEntity? category = await _repo.Query<CalendarCategoryEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (category == null)
             return CategoryNotFound(id);
 
         string name = request.Name.Trim();
-        if (await _db.CalendarCategories.AnyAsync(c => c.Id != id && c.Name == name))
+        if (await _repo.Query<CalendarCategoryEntity>().AnyAsync(c => c.Id != id && c.Name == name))
             return CategoryAlreadyExists(name);
 
         category.Name = name;
         category.Color = request.Color;
         category.IsPublic = request.IsPublic;
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
 
         return Ok(ToResult(category));
     }
@@ -102,20 +102,20 @@ public class CalendarCategoriesController : ControllerBase
     {
         Log.Information($"CalendarCategoriesController: DeleteAsync -> Try to delete calendar category with ID: {id}");
 
-        CalendarCategoryEntity? category = await _db.CalendarCategories.FindAsync(id);
+        CalendarCategoryEntity? category = await _repo.Query<CalendarCategoryEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (category == null)
             return CategoryNotFound(id);
 
         // Events keep existing without a category instead of blocking the deletion.
-        List<CalendarEventEntity> events = await _db.CalendarEvents
+        List<CalendarEventEntity> events = await _repo.Query<CalendarEventEntity>()
             .IgnoreQueryFilters(QueryFilter.SOFT_DELETE)
             .Where(e => e.CategoryId == id)
             .ToListAsync();
         foreach (CalendarEventEntity calendarEvent in events)
             calendarEvent.CategoryId = null;
 
-        _db.Remove(category);
-        await _db.SaveChangesAsync();
+        _repo.Remove(category);
+        await _repo.SaveChangesAsync();
 
         Log.Information($"CalendarCategoriesController: DeleteAsync -> Calendar category with ID: {id} successfully deleted.");
         return NoContent();

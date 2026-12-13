@@ -19,17 +19,17 @@ namespace UniVerein.Api.Controllers;
 [Route("link")]
 public class LinkController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
 
-    public LinkController(AppDbContext db)
+    public LinkController(TenantRepository repo)
     {
-        _db = db;
+        _repo = repo;
     }
 
     [HttpGet]
     public async Task<ActionResult<AllLinkSettingsResults>> GetAllAsync()
     {
-        List<LinkSettingsEntity> linkSettings = await _db.LinkSettings.Where(x => x.DeletedAt == null).ToListAsync();
+        List<LinkSettingsEntity> linkSettings = await _repo.Query<LinkSettingsEntity>().Where(x => x.DeletedAt == null).ToListAsync();
 
         AllLinkSettingsResults result = new()
         {
@@ -66,8 +66,8 @@ public class LinkController : ControllerBase
             Icon = request.Icon
         };
 
-        await _db.LinkSettings.AddAsync(linkSetting);
-        await _db.SaveChangesAsync();
+        _repo.Add(linkSetting);
+        await _repo.SaveChangesAsync();
 
         return Ok(new LinkSettingsResult()
         {
@@ -84,7 +84,7 @@ public class LinkController : ControllerBase
         [FromBody] LinkSettingsUpdateRequest request)
     {
         LinkSettingsEntity? linkSetting =
-            await _db.LinkSettings.FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
+            await _repo.Query<LinkSettingsEntity>().FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
         if (linkSetting == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Link not found.",
@@ -109,8 +109,8 @@ public class LinkController : ControllerBase
         if (!string.IsNullOrWhiteSpace(request.Icon))
             linkSetting.Icon = request.Icon;
 
-        _db.LinkSettings.Update(linkSetting);
-        await _db.SaveChangesAsync();
+        _repo.Update(linkSetting);
+        await _repo.SaveChangesAsync();
 
         return Ok(new LinkSettingsResult()
         {
@@ -125,14 +125,14 @@ public class LinkController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteAsync([FromRoute] Guid id)
     {
-        LinkSettingsEntity? linkSetting = await _db.LinkSettings.FindAsync(id);
+        LinkSettingsEntity? linkSetting = await _repo.Query<LinkSettingsEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (linkSetting == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Link not found.",
                 moreInfo: $"Link with ID {id} not found."));
 
-        _db.Remove(linkSetting);
-        await _db.SaveChangesAsync();
+        _repo.Remove(linkSetting);
+        await _repo.SaveChangesAsync();
         return Ok();
     }
 }

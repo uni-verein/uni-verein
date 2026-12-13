@@ -24,13 +24,13 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class UserSettingsController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly AuditService _auditService;
     private readonly Guid _currentUserId;
 
-    public UserSettingsController(AppDbContext db, AuditService auditService, IHttpContextAccessor http)
+    public UserSettingsController(TenantRepository repo, AuditService auditService, IHttpContextAccessor http)
     {
-        _db = db;
+        _repo = repo;
         _auditService = auditService;
 
         string? userIdClaim = http.HttpContext?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
@@ -40,7 +40,7 @@ public class UserSettingsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<UserSettingResult>>> GetAllAsync()
     {
-        List<UserSettingEntity> settings = await _db.UserSettings
+        List<UserSettingEntity> settings = await _repo.Query<UserSettingEntity>()
             .Where(s => s.UserId == _currentUserId)
             .ToListAsync();
 
@@ -55,10 +55,10 @@ public class UserSettingsController : ControllerBase
     public async Task<ActionResult<UserSettingResult>> UpdateAsync([FromRoute] UserSettingType type,
         [FromBody] UpdateUserSettingRequest request)
     {
-        UserSettingEntity? setting = await _db.UserSettings
+        UserSettingEntity? setting = await _repo.Query<UserSettingEntity>()
             .FirstOrDefaultAsync(s => s.UserId == _currentUserId && s.Type == type);
 
-        UserEntity? user = await _db.Users.FindAsync(_currentUserId);
+        UserEntity? user = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == _currentUserId);
         if (user == null)
             return Unauthorized();
 
@@ -71,14 +71,14 @@ public class UserSettingsController : ControllerBase
                 Type = type,
                 Enabled = request.Enabled
             };
-            await _db.UserSettings.AddAsync(setting);
+            _repo.Add(setting);
         }
         else
         {
             setting.Enabled = request.Enabled;
         }
 
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
 
         await _auditService.LogAsync(AuditLogActions.UPDATE, nameof(UserSettingEntity),
             new { SettingType = type, setting.Enabled });

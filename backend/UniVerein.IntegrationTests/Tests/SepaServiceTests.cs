@@ -36,7 +36,7 @@ public class SepaServiceTests : IntegrationTestBase
     public SepaServiceTests(UniVereinWebApplicationFactory factory) : base(factory)
     {
         _db = GetService<AppDbContext>();
-        _sepaService = new SepaService(_db, GetService<CryptoService>());
+        _sepaService = new SepaService(new TenantRepository(_db), GetService<CryptoService>());
     }
 
     public override async Task InitializeAsync()

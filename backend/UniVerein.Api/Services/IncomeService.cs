@@ -16,12 +16,12 @@ namespace UniVerein.Api.Services;
 
 public class IncomeService
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly TimeProvider _timeProvider;
 
-    public IncomeService(AppDbContext db, TimeProvider timeProvider)
+    public IncomeService(TenantRepository repo, TimeProvider timeProvider)
     {
-        _db = db;
+        _repo = repo;
         _timeProvider = timeProvider;
     }
 
@@ -86,7 +86,7 @@ public class IncomeService
         Dictionary<Guid, IncomeRowResult> rows = new();
         if (contributionIds.Count > 0)
         {
-            List<ContributionEntity> entities = await _db.Contributions
+            List<ContributionEntity> entities = await _repo.Query<ContributionEntity>()
                 .Include(x => x.MemberEntity)
                 .Where(x => contributionIds.Contains(x.Id))
                 .ToListAsync();
@@ -96,7 +96,7 @@ public class IncomeService
 
         if (incomeIds.Count > 0)
         {
-            List<IncomeEntity> entities = await _db.Incomes
+            List<IncomeEntity> entities = await _repo.Query<IncomeEntity>()
                 .Include(x => x.Category)
                 .Where(x => incomeIds.Contains(x.Id))
                 .ToListAsync();
@@ -121,10 +121,10 @@ public class IncomeService
         List<DateTime> dates = new();
         foreach (DateTime? date in new[]
                  {
-                     await _db.Contributions.MinAsync(x => (DateTime?)x.DueDate),
-                     await _db.Contributions.MaxAsync(x => (DateTime?)x.DueDate),
-                     await _db.Incomes.MinAsync(x => (DateTime?)x.IncomeDate),
-                     await _db.Incomes.MaxAsync(x => (DateTime?)x.IncomeDate)
+                     await _repo.Query<ContributionEntity>().MinAsync(x => (DateTime?)x.DueDate),
+                     await _repo.Query<ContributionEntity>().MaxAsync(x => (DateTime?)x.DueDate),
+                     await _repo.Query<IncomeEntity>().MinAsync(x => (DateTime?)x.IncomeDate),
+                     await _repo.Query<IncomeEntity>().MaxAsync(x => (DateTime?)x.IncomeDate)
                  })
         {
             if (date != null)
@@ -140,18 +140,18 @@ public class IncomeService
     {
         (DateTime? from, DateTime? toExclusive) = GetRange(query.DateFrom, query.DateTo);
 
-        List<decimal> openContributions = await _db.Contributions
+        List<decimal> openContributions = await _repo.Query<ContributionEntity>()
             .Where(x => x.DeletedAt == null && x.Paid == null)
             .Select(x => x.Amount)
             .ToListAsync();
-        List<decimal> openIncomes = await _db.Incomes
+        List<decimal> openIncomes = await _repo.Query<IncomeEntity>()
             .Where(x => x.DeletedAt == null && x.Paid == null)
             .Select(x => x.Amount)
             .ToListAsync();
 
-        IQueryable<ContributionEntity> paidContributionQuery = _db.Contributions
+        IQueryable<ContributionEntity> paidContributionQuery = _repo.Query<ContributionEntity>()
             .Where(x => x.DeletedAt == null && x.Paid != null && x.PaymentDate != null);
-        IQueryable<IncomeEntity> paidIncomeQuery = _db.Incomes
+        IQueryable<IncomeEntity> paidIncomeQuery = _repo.Query<IncomeEntity>()
             .Where(x => x.DeletedAt == null && x.Paid != null && x.PaymentDate != null);
         if (from != null)
         {
@@ -173,7 +173,7 @@ public class IncomeService
                 .ToListAsync())
             .Select(x => (x.CategoryId, x.Amount))
             .ToList();
-        Dictionary<Guid, string> categoryNames = await _db.IncomeCategories
+        Dictionary<Guid, string> categoryNames = await _repo.Query<IncomeCategoryEntity>()
             .IgnoreQueryFilters(QueryFilter.SOFT_DELETE)
             .ToDictionaryAsync(x => x.Id, x => x.Name);
 
@@ -251,7 +251,7 @@ public class IncomeService
         if (ids.Count == 0)
             return;
 
-        List<PaymentAcknowledgementEntity> acknowledgements = await _db.PaymentAcknowledgements
+        List<PaymentAcknowledgementEntity> acknowledgements = await _repo.Query<PaymentAcknowledgementEntity>()
             .Where(x => (x.ContributionId != null && ids.Contains(x.ContributionId.Value))
                         || (x.IncomeId != null && ids.Contains(x.IncomeId.Value)))
             .ToListAsync();
@@ -269,7 +269,7 @@ public class IncomeService
         if (ids.Count == 0)
             return;
 
-        List<BookingNumberEntity> bookingNumbers = await _db.BookingNumbers
+        List<BookingNumberEntity> bookingNumbers = await _repo.Query<BookingNumberEntity>()
             .Where(x => (x.ContributionId != null && ids.Contains(x.ContributionId.Value))
                         || (x.IncomeId != null && ids.Contains(x.IncomeId.Value)))
             .ToListAsync();
@@ -283,7 +283,7 @@ public class IncomeService
 
     private IQueryable<ContributionEntity> FilterContributions(MembershipStatus? membershipStatus, int? memberNumber, bool? unpaid, bool showDeleted, DateTime? from, DateTime? toExclusive)
     {
-        IQueryable<ContributionEntity> query = _db.Contributions
+        IQueryable<ContributionEntity> query = _repo.Query<ContributionEntity>()
             .Where(x => showDeleted ? x.DeletedAt != null : x.DeletedAt == null);
 
         if (membershipStatus != null)
@@ -309,7 +309,7 @@ public class IncomeService
     private IQueryable<IncomeEntity> FilterIncomes(Guid? categoryId, bool? unpaid, bool showDeleted,
         DateTime? from, DateTime? toExclusive)
     {
-        IQueryable<IncomeEntity> query = _db.Incomes
+        IQueryable<IncomeEntity> query = _repo.Query<IncomeEntity>()
             .Where(x => showDeleted ? x.DeletedAt != null : x.DeletedAt == null);
 
         if (categoryId != null)

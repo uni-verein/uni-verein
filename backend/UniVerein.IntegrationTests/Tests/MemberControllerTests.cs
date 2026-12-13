@@ -123,9 +123,9 @@ public class MemberControllerTests : IntegrationTestBase
     [InlineData(UserRole.ADMIN, false, TaskWithinTheClub.ALUMNI_OFFICER, null, null)]
     [InlineData(UserRole.USER, false, TaskWithinTheClub.ALUMNI_OFFICER, null, null)]
     [InlineData(UserRole.FINANCIAL_MANAGER, false, TaskWithinTheClub.ALUMNI_OFFICER, null, null)]
-    [InlineData(UserRole.ADMIN, false, null, Program.MemberCategoriesOther, null)]
-    [InlineData(UserRole.USER, false, null, Program.MemberCategoriesOther, null)]
-    [InlineData(UserRole.FINANCIAL_MANAGER, false, null, Program.MemberCategoriesOther, null)]
+    [InlineData(UserRole.ADMIN, false, null, TestCategoryIds.Other, null)]
+    [InlineData(UserRole.USER, false, null, TestCategoryIds.Other, null)]
+    [InlineData(UserRole.FINANCIAL_MANAGER, false, null, TestCategoryIds.Other, null)]
     [InlineData(UserRole.ADMIN, false, null, null, true)]
     public async Task GetAllMembers_Filter_Success(UserRole role, bool byName, TaskWithinTheClub? taskWithinTheClub,
         string? memberCategory, bool? deleted)
@@ -245,10 +245,10 @@ public class MemberControllerTests : IntegrationTestBase
     {
         // Arrange
         HttpClient client = CreateClient(UserRole.ADMIN);
-        await CreateMemberEntity(0, memberCategory: Guid.Parse(Program.MemberCategoriesAlumni));
-        await CreateMemberEntity(1, memberCategory: Guid.Parse(Program.MemberCategoriesStudent));
+        await CreateMemberEntity(0, memberCategory: Guid.Parse(TestCategoryIds.Alumni));
+        await CreateMemberEntity(1, memberCategory: Guid.Parse(TestCategoryIds.Student));
         await CreateMemberEntity(2);
-        MemberQuery memberQuery = new() { MemberCategoryId = Guid.Parse(Program.MemberCategoriesAll) };
+        MemberQuery memberQuery = new() { MemberCategoryId = Guid.Parse(TestCategoryIds.All) };
 
         // Act
         HttpResponseMessage response = await client.GetAsync($"/members{memberQuery.GetQueryString()}");
@@ -371,11 +371,11 @@ public class MemberControllerTests : IntegrationTestBase
     public async Task GetMemberCount_byCategory_Success(UserRole role)
     {
         // Arrange
-        Guid testCategory = Guid.Parse(Program.MemberCategoriesAlumni);
+        Guid testCategory = Guid.Parse(TestCategoryIds.Alumni);
         HttpClient client = CreateClient(role);
         await CreateMemberEntity(10, memberCategory: testCategory);
         foreach (int index in Enumerable.Range(0, 5))
-            await CreateMemberEntity(index, memberCategory: Guid.Parse(Program.MemberCategoriesStudent));
+            await CreateMemberEntity(index, memberCategory: Guid.Parse(TestCategoryIds.Student));
 
         // Act
         HttpResponseMessage response = await client.GetAsync($"/members/count?memberCategoryId={testCategory}");
@@ -392,13 +392,13 @@ public class MemberControllerTests : IntegrationTestBase
     {
         // Arrange
         HttpClient client = CreateClient(UserRole.ADMIN);
-        await CreateMemberEntity(0, memberCategory: Guid.Parse(Program.MemberCategoriesAlumni));
-        await CreateMemberEntity(1, memberCategory: Guid.Parse(Program.MemberCategoriesStudent));
+        await CreateMemberEntity(0, memberCategory: Guid.Parse(TestCategoryIds.Alumni));
+        await CreateMemberEntity(1, memberCategory: Guid.Parse(TestCategoryIds.Student));
         await CreateMemberEntity(2);
 
         // Act
         HttpResponseMessage response =
-            await client.GetAsync($"/members/count?memberCategoryId={Program.MemberCategoriesAll}");
+            await client.GetAsync($"/members/count?memberCategoryId={TestCategoryIds.All}");
         MemberCountResult? result = await response.Content.ReadFromJsonAsync<MemberCountResult>(_jsonSerializerOptions);
 
         // Assert
@@ -1343,7 +1343,7 @@ public class MemberControllerTests : IntegrationTestBase
             CourseOfStudy = "IT",
             TaskWithinTheClub = taskWithinTheClub ?? TaskWithinTheClub.MEMBER,
             MembershipStatus = membershipStatus ?? MembershipStatus.MEMBER,
-            MemberCategoryId = memberCategory ?? Guid.Parse(Program.MemberCategoriesAlumni),
+            MemberCategoryId = memberCategory ?? Guid.Parse(TestCategoryIds.Alumni),
             IBAN_Encrypted = _cryptoService.Encrypt(iban ?? TestIban),
             IBAN_Hash = _cryptoService.Hash(iban ?? TestIban),
             Bic_Encrypted = _cryptoService.Encrypt("DEUTDEDE123"),
@@ -1385,7 +1385,7 @@ public class MemberControllerTests : IntegrationTestBase
             AcademicDegree = AcademicDegree.BA,
             CourseOfStudy = "IT",
             TaskWithinTheClub = TaskWithinTheClub.MEMBER,
-            MemberCategoryId = Guid.Parse(Program.MemberCategoriesAlumni),
+            MemberCategoryId = Guid.Parse(TestCategoryIds.Alumni),
             IBAN = iban ?? TestIban,
             Bic = "DEUTDEDEXXX",
             SepaConsent = DateTimeOffset.UtcNow,
@@ -1417,7 +1417,7 @@ public class MemberControllerTests : IntegrationTestBase
             AcademicDegree = AcademicDegree.BA,
             CourseOfStudy = "IT",
             TaskWithinTheClub = TaskWithinTheClub.MEMBER,
-            MemberCategoryId = Guid.Parse(Program.MemberCategoriesAlumni),
+            MemberCategoryId = Guid.Parse(TestCategoryIds.Alumni),
             IBAN = iban ?? TestIban,
             Bic = "DEUTDEDEXXX",
             SepaConsent = DateTimeOffset.UtcNow,

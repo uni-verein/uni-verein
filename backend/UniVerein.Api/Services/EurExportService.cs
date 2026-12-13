@@ -18,15 +18,15 @@ public class EurExportService
     private const decimal RaisedAllowance = 50000m;
     private const decimal RaisedTimelyUseThreshold = 100000m;
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly ClubIdentityService _clubIdentityService;
     private readonly TimeProvider _timeProvider;
     private readonly BookingNumberService _bookingNumberService;
 
-    public EurExportService(AppDbContext db, ClubIdentityService clubIdentityService, TimeProvider timeProvider,
+    public EurExportService(TenantRepository repo, ClubIdentityService clubIdentityService, TimeProvider timeProvider,
         BookingNumberService bookingNumberService)
     {
-        _db = db;
+        _repo = repo;
         _clubIdentityService = clubIdentityService;
         _timeProvider = timeProvider;
         _bookingNumberService = bookingNumberService;
@@ -34,8 +34,8 @@ public class EurExportService
 
     public async Task<EurReport> BuildAsync(int year)
     {
-        List<IncomeCategoryEntity> incomeCategories = await _db.IncomeCategories.ToListAsync();
-        List<ReceiptCategoryEntity> receiptCategories = await _db.ReceiptCategories.ToListAsync();
+        List<IncomeCategoryEntity> incomeCategories = await _repo.Query<IncomeCategoryEntity>().ToListAsync();
+        List<ReceiptCategoryEntity> receiptCategories = await _repo.Query<ReceiptCategoryEntity>().ToListAsync();
 
         List<EurPendingLine> lines = new();
         (List<EurPendingLine> contributionLines, List<EurContributionProof> contributionProofs) = await LoadContributionLinesAsync(year);
@@ -142,7 +142,7 @@ public class EurExportService
 
     private async Task<(List<EurPendingLine> Lines, List<EurContributionProof> Proofs)> LoadContributionLinesAsync(int year)
     {
-        var contributions = await _db.Contributions
+        var contributions = await _repo.Query<ContributionEntity>()
             .Where(x => x.DeletedAt == null && x.Paid != null && x.PaymentDate != null && x.PaymentDate.Value.Year == year)
             .Select(x => new { x.Id, x.DueDate, PaymentDate = x.PaymentDate!.Value, x.Amount, x.MemberEntity.MemberNumber })
             .ToListAsync();
@@ -150,7 +150,7 @@ public class EurExportService
             return (new List<EurPendingLine>(), new List<EurContributionProof>());
 
         List<Guid> ids = contributions.Select(x => x.Id).ToList();
-        Dictionary<Guid, BookingNumberEntity> numbers = (await _db.BookingNumbers
+        Dictionary<Guid, BookingNumberEntity> numbers = (await _repo.Query<BookingNumberEntity>()
                 .Where(x => x.ContributionId != null && ids.Contains(x.ContributionId.Value))
                 .ToListAsync())
             .ToDictionary(x => x.ContributionId!.Value);
@@ -185,18 +185,18 @@ public class EurExportService
 
     private async Task<List<EurPendingLine>> LoadIncomeLinesAsync(int year)
     {
-        var incomes = await _db.Incomes
+        var incomes = await _repo.Query<IncomeEntity>()
             .Where(x => x.DeletedAt == null && x.Paid != null && x.PaymentDate != null && x.PaymentDate.Value.Year == year)
             .Select(x => new { x.Id, PaymentDate = x.PaymentDate!.Value, x.Payer, x.Description, x.Amount, x.CategoryId })
             .ToListAsync();
         if (incomes.Count == 0)
             return new List<EurPendingLine>();
 
-        Dictionary<Guid, IncomeCategoryEntity> categories = (await _db.IncomeCategories.IgnoreQueryFilters(QueryFilter.SOFT_DELETE).ToListAsync())
+        Dictionary<Guid, IncomeCategoryEntity> categories = (await _repo.Query<IncomeCategoryEntity>().IgnoreQueryFilters(QueryFilter.SOFT_DELETE).ToListAsync())
             .ToDictionary(x => x.Id);
 
         List<Guid> incomeIds = incomes.Select(x => x.Id).ToList();
-        Dictionary<Guid, string> acknowledgements = (await _db.PaymentAcknowledgements
+        Dictionary<Guid, string> acknowledgements = (await _repo.Query<PaymentAcknowledgementEntity>()
                 .Where(x => x.IncomeId != null && incomeIds.Contains(x.IncomeId.Value))
                 .ToListAsync())
             .GroupBy(x => x.IncomeId!.Value)
@@ -217,14 +217,14 @@ public class EurExportService
 
     private async Task<List<EurPendingLine>> LoadReceiptLinesAsync(int year)
     {
-        var receipts = await _db.Receipts
+        var receipts = await _repo.Query<ReceiptEntity>()
             .Where(x => x.DeletedAt == null && x.Paid != null && x.PaymentDate != null && x.PaymentDate.Value.Year == year)
             .Select(x => new { x.Id, PaymentDate = x.PaymentDate!.Value, x.Vendor, x.Description, x.Amount, x.CategoryId, x.PaymentMethod })
             .ToListAsync();
         if (receipts.Count == 0)
             return new List<EurPendingLine>();
 
-        Dictionary<Guid, ReceiptCategoryEntity> categories = (await _db.ReceiptCategories.IgnoreQueryFilters(QueryFilter.SOFT_DELETE).ToListAsync())
+        Dictionary<Guid, ReceiptCategoryEntity> categories = (await _repo.Query<ReceiptCategoryEntity>().IgnoreQueryFilters(QueryFilter.SOFT_DELETE).ToListAsync())
             .ToDictionary(x => x.Id);
         Dictionary<Guid, string> bookingNumbers = await _bookingNumberService.GetReceiptNumbersAsync(receipts.Select(x => x.Id).ToList());
 
@@ -248,7 +248,7 @@ public class EurExportService
     private async Task<string?> FindTreasurerAsync()
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        List<MemberEntity> candidates = await _db.Members
+        List<MemberEntity> candidates = await _repo.Query<MemberEntity>()
             .Where(x => x.DeletedAt == null && x.TaskWithinTheClub == TaskWithinTheClub.CHIEF_FINANCE_OFFICER)
             .ToListAsync();
 

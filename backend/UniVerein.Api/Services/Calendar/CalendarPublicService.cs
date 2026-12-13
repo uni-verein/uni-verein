@@ -12,9 +12,9 @@ namespace UniVerein.Api.Services.Calendar;
 
 public static class CalendarPublicService
 {
-    public static async Task<CalendarSettingsEntity> GetSettingsAsync(AppDbContext db)
+    public static async Task<CalendarSettingsEntity> GetSettingsAsync(TenantRepository repo)
     {
-        return await db.CalendarSettings.FirstOrDefaultAsync(s => s.DeletedAt == null)
+        return await repo.Query<CalendarSettingsEntity>().FirstOrDefaultAsync(s => s.DeletedAt == null)
                ?? new CalendarSettingsEntity();
     }
 

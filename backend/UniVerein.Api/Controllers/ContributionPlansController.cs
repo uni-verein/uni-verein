@@ -24,13 +24,13 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class ContributionPlansController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly ReferenceDataService _referenceDataService;
     private readonly AuditService _auditService;
 
-    public ContributionPlansController(AppDbContext db, ReferenceDataService referenceDataService, AuditService auditService)
+    public ContributionPlansController(TenantRepository repo, ReferenceDataService referenceDataService, AuditService auditService)
     {
-        _db = db;
+        _repo = repo;
         _referenceDataService = referenceDataService;
         _auditService = auditService;
     }
@@ -68,7 +68,7 @@ public class ContributionPlansController : ControllerBase
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Amount must be greater then 0."));
         }
 
-        if (await _db.ContributionPlans.AnyAsync(u => u.Name == request.Name && u.Amount == request.Amount))
+        if (await _repo.Query<ContributionPlanEntity>().AnyAsync(u => u.Name == request.Name && u.Amount == request.Amount))
         {
             Log.Warning(
                 $"ContributionPlansController: CreateAsync -> Contribution plan already exists. Request: {JsonSerializer.Serialize(request)}");
@@ -84,8 +84,8 @@ public class ContributionPlansController : ControllerBase
             Interval = request.Interval
         };
 
-        await _db.ContributionPlans.AddAsync(contributionPlan);
-        await _db.SaveChangesAsync();
+        _repo.Add(contributionPlan);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.CREATE, nameof(ContributionPlanEntity), PlanAuditData(contributionPlan));
 
         Log.Information(
@@ -126,7 +126,7 @@ public class ContributionPlansController : ControllerBase
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Amount must be greater then 0."));
         }
 
-        if (await _db.ContributionPlans.AnyAsync(x =>
+        if (await _repo.Query<ContributionPlanEntity>().AnyAsync(x =>
                 x.Id != id && x.Name == request.Name && x.Amount == request.Amount))
         {
             Log.Warning(
@@ -136,7 +136,7 @@ public class ContributionPlansController : ControllerBase
                 moreInfo: "Contribution plan with same name and amount already exists. Try a other name or amount."));
         }
 
-        ContributionPlanEntity? contributionPlan = await _db.ContributionPlans.FindAsync(id);
+        ContributionPlanEntity? contributionPlan = await _repo.Query<ContributionPlanEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (contributionPlan == null)
         {
             Log.Warning(
@@ -153,8 +153,8 @@ public class ContributionPlansController : ControllerBase
         if (request.Interval != null)
             contributionPlan.Interval = (Interval)request.Interval!;
 
-        _db.ContributionPlans.Update(contributionPlan);
-        await _db.SaveChangesAsync();
+        _repo.Update(contributionPlan);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.UPDATE, nameof(ContributionPlanEntity), PlanAuditData(contributionPlan));
 
         Log.Information(
@@ -172,18 +172,18 @@ public class ContributionPlansController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteAsync([FromRoute] Guid id)
     {
-        ContributionPlanEntity? contributionPlan = await _db.ContributionPlans.FindAsync(id);
+        ContributionPlanEntity? contributionPlan = await _repo.Query<ContributionPlanEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (contributionPlan == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Contribution plan not found.",
                 moreInfo: $"Contribution plan with ID {id} not found."));
 
-        if (await _db.Members.AnyAsync(x => x.ContributionPlanId == contributionPlan.Id && x.DeletedAt == null))
+        if (await _repo.Query<MemberEntity>().AnyAsync(x => x.ContributionPlanId == contributionPlan.Id && x.DeletedAt == null))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "Contribution plan could not be deleted because contribution plan is assigned to a member."));
 
-        _db.Remove(contributionPlan);
-        await _db.SaveChangesAsync();
+        _repo.Remove(contributionPlan);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.SOFT_DELETE, nameof(ContributionPlanEntity), PlanAuditData(contributionPlan));
         return Ok();
     }

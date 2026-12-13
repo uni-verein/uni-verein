@@ -1205,7 +1205,7 @@ public class UsersControllerTests : IntegrationTestBase
             AcademicDegree = AcademicDegree.BA,
             CourseOfStudy = "IT",
             TaskWithinTheClub = TaskWithinTheClub.MEMBER,
-            MemberCategoryId = Guid.Parse(Program.MemberCategoriesAlumni),
+            MemberCategoryId = Guid.Parse(TestCategoryIds.Alumni),
             EntryDate = DateTimeOffset.UtcNow
         };
 

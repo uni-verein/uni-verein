@@ -13,7 +13,7 @@ namespace UniVerein.Api.Services;
 
 public class AuditService
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly IHttpContextAccessor _http;
 
     private readonly JsonSerializerOptions _jsonOptions = new()
@@ -22,9 +22,9 @@ public class AuditService
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public AuditService(AppDbContext db, IHttpContextAccessor http)
+    public AuditService(TenantRepository repo, IHttpContextAccessor http)
     {
-        _db = db;
+        _repo = repo;
         _http = http;
     }
 
@@ -34,11 +34,11 @@ public class AuditService
         if (!Guid.TryParse(userIdClaim, out Guid userId))
             return;
 
-        UserEntity? user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        UserEntity? user = await _repo.Query<UserEntity>().FirstOrDefaultAsync(u => u.Id == userId);
         if (user == null)
             return;
 
-        await _db.AuditLogs.AddAsync(new AuditLogEntity()
+        _repo.Add(new AuditLogEntity()
         {
             UserId = user.Id,
             User = user,
@@ -47,6 +47,6 @@ public class AuditService
             Data = data is null ? string.Empty : JsonSerializer.Serialize(data, _jsonOptions),
         });
 
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
     }
 }

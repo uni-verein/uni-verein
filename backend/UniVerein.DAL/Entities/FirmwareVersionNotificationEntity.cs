@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace UniVerein.DAL.Entities;
 
 [Table("FirmwareVersionNotifications")]
-public class FirmwareVersionNotificationEntity : BaseEntity
+public class FirmwareVersionNotificationEntity : BaseEntity, IGlobalEntity
 {
     [Column("user_id")]
     public Guid UserId { get; set; }

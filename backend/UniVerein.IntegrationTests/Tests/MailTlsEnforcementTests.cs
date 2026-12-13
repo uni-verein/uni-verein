@@ -1,3 +1,4 @@
+using UniVerein.DAL.Data;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -109,7 +110,7 @@ public class MailTlsEnforcementTests : IntegrationTestBase
 
         await WithDbContext(async db =>
         {
-            await new MailService(db, _cryptoService, hubContext.Object, new FakeImapClient()).SendEmailsAsync(
+            await new MailService(new TenantRepository(db), _cryptoService, hubContext.Object, new FakeImapClient()).SendEmailsAsync(
                 [new Recipient { Email = "test@tester.de", FirstName = "Tester", LastName = "Tester" }],
                 new EmailRequest { Subject = "Subject", HtmlBody = "Body" }, "123456789");
         });

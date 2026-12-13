@@ -27,7 +27,7 @@ public class AuthController : ControllerBase
 {
     private static readonly string DummyPasswordHash = CryptoService.HashPassword(Guid.NewGuid().ToString());
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly JwtService _jwt;
     private readonly LoginAttemptTracker _loginAttempts;
     private readonly TwoFactorService _twoFactor;
@@ -36,11 +36,11 @@ public class AuthController : ControllerBase
     private readonly LoginNotificationQueue _loginNotifications;
     private readonly TimeProvider _timeProvider;
 
-    public AuthController(AppDbContext db, JwtService jwt, LoginAttemptTracker loginAttempts, TwoFactorService twoFactor,
+    public AuthController(TenantRepository repo, JwtService jwt, LoginAttemptTracker loginAttempts, TwoFactorService twoFactor,
         AccountLockoutTracker accountLockout, DeviceTrackingService devices, LoginNotificationQueue loginNotifications,
         TimeProvider timeProvider)
     {
-        _db = db;
+        _repo = repo;
         _jwt = jwt;
         _loginAttempts = loginAttempts;
         _twoFactor = twoFactor;
@@ -56,7 +56,7 @@ public class AuthController : ControllerBase
     public async Task<ActionResult> LoginAsync([FromBody] LoginRequest request)
     {
         string clientIp = HttpContext.GetClientIpAddress();
-        string loginSubject = $"{_db.CurrentTenantId}|{request.Username}";
+        string loginSubject = $"{_repo.CurrentTenantId}|{request.Username}";
 
         TimeSpan? remaining = _loginAttempts.GetRemainingLockout(loginSubject, clientIp);
         if (remaining.HasValue)
@@ -70,7 +70,7 @@ public class AuthController : ControllerBase
             });
         }
 
-        UserEntity? user = await _db.Users.FirstOrDefaultAsync(x => x.Username == request.Username);
+        UserEntity? user = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Username == request.Username);
         if (user == null)
         {
             // Pay the same Argon2id cost as a real login attempt so the response time
@@ -110,8 +110,8 @@ public class AuthController : ControllerBase
         user.LastFailedLoginAttempt = null;
         user.BlockingLoginTimeout = null;
 
-        _db.Users.Update(user);
-        await _db.SaveChangesAsync();
+        _repo.Update(user);
+        await _repo.SaveChangesAsync();
 
         await NotifyIfNewDeviceAsync(user, clientIp);
 
@@ -133,7 +133,7 @@ public class AuthController : ControllerBase
 
         (Guid UserId, int SessionVersion)? challenge = _twoFactor.ValidateChallenge(request.Challenge);
         UserEntity? user = challenge.HasValue
-            ? await _db.Users.FirstOrDefaultAsync(x => x.Id == challenge.Value.UserId)
+            ? await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == challenge.Value.UserId)
             : null;
 
         if (user == null || user.SessionVersion != challenge!.Value.SessionVersion ||
@@ -180,8 +180,8 @@ public class AuthController : ControllerBase
 
         _loginAttempts.Reset(trackerSubject, clientIp, LoginAttemptScope.TwoFactorLogin);
         _accountLockout.Reset(user.Id);
-        _db.Users.Update(user);
-        await _db.SaveChangesAsync();
+        _repo.Update(user);
+        await _repo.SaveChangesAsync();
         return await CompleteLoginAsync(user);
     }
 
@@ -207,7 +207,7 @@ public class AuthController : ControllerBase
             string userAgent = Request.Headers.UserAgent.ToString();
             _loginNotifications.Enqueue(new LoginNotificationJob(user.Id, NormalizeIp(clientIp),
                 string.IsNullOrWhiteSpace(userAgent) ? null : userAgent[..Math.Min(userAgent.Length, 512)],
-                _timeProvider.GetUtcNow(), user.TotpEnabled, _db.CurrentTenantId));
+                _timeProvider.GetUtcNow(), user.TotpEnabled, _repo.CurrentTenantId));
         }
         catch (Exception ex)
         {
@@ -253,7 +253,7 @@ public class AuthController : ControllerBase
         Guid userId = HttpContext.GetActorId();
         if (userId != Guid.Empty)
         {
-            await _db.Users.Where(x => x.Id == userId)
+            await _repo.Query<UserEntity>().Where(x => x.Id == userId)
                 .ExecuteUpdateAsync(x => x.SetProperty(u => u.SessionVersion, u => u.SessionVersion + 1));
             Log.Information("AuthController: LogoutAsync -> User {UserId} logged out, all sessions revoked.", userId);
         }

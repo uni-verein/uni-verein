@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace UniVerein.DAL.Data;
 
-public class AppDbContext : DbContext
+internal class AppDbContext : DbContext
 {
     private readonly TimeProvider _timeProvider;
     private readonly ITenantProvider? _tenantProvider;
@@ -26,41 +26,41 @@ public class AppDbContext : DbContext
 
     public Guid CurrentTenantId => _tenantProvider?.TenantId ?? TenantEntity.DefaultId;
 
-    public DbSet<TenantEntity> Tenants => Set<TenantEntity>();
+    internal DbSet<TenantEntity> Tenants => Set<TenantEntity>();
 
-    public DbSet<MemberEntity> Members => Set<MemberEntity>();
-    public DbSet<UserEntity> Users => Set<UserEntity>();
-    public DbSet<ContributionEntity> Contributions => Set<ContributionEntity>();
-    public DbSet<ContributionPlanEntity> ContributionPlans => Set<ContributionPlanEntity>();
-    public DbSet<MailSettingsEntity> MailSettings => Set<MailSettingsEntity>();
-    public DbSet<LinkSettingsEntity> LinkSettings => Set<LinkSettingsEntity>();
-    public DbSet<AuditLogEntity> AuditLogs => Set<AuditLogEntity>();
-    public DbSet<CreditorConfigEntity> CreditorConfigs => Set<CreditorConfigEntity>();
-    public DbSet<WebPageConfigEntity> WebPageConfigs => Set<WebPageConfigEntity>();
-    public DbSet<EnrollFormSettingsEntity> EnrollFormSettings => Set<EnrollFormSettingsEntity>();
-    public DbSet<SepaExportEntity> SepaExports => Set<SepaExportEntity>();
-    public DbSet<MemberCategoryEntity> MemberCategories => Set<MemberCategoryEntity>();
-    public DbSet<FirmwareVersionEntity> FirmwareVersions => Set<FirmwareVersionEntity>();
-    public DbSet<FirmwareVersionNotificationEntity> FirmwareVersionNotifications => Set<FirmwareVersionNotificationEntity>();
-    public DbSet<ReceiptEntity> Receipts => Set<ReceiptEntity>();
-    public DbSet<ReceiptCategoryEntity> ReceiptCategories => Set<ReceiptCategoryEntity>();
-    public DbSet<ReceiptFileEntity> ReceiptFiles => Set<ReceiptFileEntity>();
-    public DbSet<IncomeEntity> Incomes => Set<IncomeEntity>();
-    public DbSet<IncomeCategoryEntity> IncomeCategories => Set<IncomeCategoryEntity>();
-    public DbSet<PaymentAcknowledgementEntity> PaymentAcknowledgements => Set<PaymentAcknowledgementEntity>();
-    public DbSet<BookingNumberEntity> BookingNumbers => Set<BookingNumberEntity>();
-    public DbSet<UserSettingEntity> UserSettings => Set<UserSettingEntity>();
-    public DbSet<PendingSelfEnrollmentEntity> PendingSelfEnrollments => Set<PendingSelfEnrollmentEntity>();
-    public DbSet<CalendarEventEntity> CalendarEvents => Set<CalendarEventEntity>();
-    public DbSet<CalendarCategoryEntity> CalendarCategories => Set<CalendarCategoryEntity>();
-    public DbSet<CalendarEventParticipantEntity> CalendarEventParticipants => Set<CalendarEventParticipantEntity>();
-    public DbSet<CalendarEventSubscriptionEntity> CalendarEventSubscriptions => Set<CalendarEventSubscriptionEntity>();
-    public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
-    public DbSet<CalendarReminderLogEntity> CalendarReminderLogs => Set<CalendarReminderLogEntity>();
-    public DbSet<CalendarFeedTokenEntity> CalendarFeedTokens => Set<CalendarFeedTokenEntity>();
-    public DbSet<CalendarSettingsEntity> CalendarSettings => Set<CalendarSettingsEntity>();
-    public DbSet<UserRecoveryCodeEntity> UserRecoveryCodes => Set<UserRecoveryCodeEntity>();
-    public DbSet<UserDeviceEntity> UserDevices => Set<UserDeviceEntity>();
+    internal DbSet<MemberEntity> Members => Set<MemberEntity>();
+    internal DbSet<UserEntity> Users => Set<UserEntity>();
+    internal DbSet<ContributionEntity> Contributions => Set<ContributionEntity>();
+    internal DbSet<ContributionPlanEntity> ContributionPlans => Set<ContributionPlanEntity>();
+    internal DbSet<MailSettingsEntity> MailSettings => Set<MailSettingsEntity>();
+    internal DbSet<LinkSettingsEntity> LinkSettings => Set<LinkSettingsEntity>();
+    internal DbSet<AuditLogEntity> AuditLogs => Set<AuditLogEntity>();
+    internal DbSet<CreditorConfigEntity> CreditorConfigs => Set<CreditorConfigEntity>();
+    internal DbSet<WebPageConfigEntity> WebPageConfigs => Set<WebPageConfigEntity>();
+    internal DbSet<EnrollFormSettingsEntity> EnrollFormSettings => Set<EnrollFormSettingsEntity>();
+    internal DbSet<SepaExportEntity> SepaExports => Set<SepaExportEntity>();
+    internal DbSet<MemberCategoryEntity> MemberCategories => Set<MemberCategoryEntity>();
+    internal DbSet<FirmwareVersionEntity> FirmwareVersions => Set<FirmwareVersionEntity>();
+    internal DbSet<FirmwareVersionNotificationEntity> FirmwareVersionNotifications => Set<FirmwareVersionNotificationEntity>();
+    internal DbSet<ReceiptEntity> Receipts => Set<ReceiptEntity>();
+    internal DbSet<ReceiptCategoryEntity> ReceiptCategories => Set<ReceiptCategoryEntity>();
+    internal DbSet<ReceiptFileEntity> ReceiptFiles => Set<ReceiptFileEntity>();
+    internal DbSet<IncomeEntity> Incomes => Set<IncomeEntity>();
+    internal DbSet<IncomeCategoryEntity> IncomeCategories => Set<IncomeCategoryEntity>();
+    internal DbSet<PaymentAcknowledgementEntity> PaymentAcknowledgements => Set<PaymentAcknowledgementEntity>();
+    internal DbSet<BookingNumberEntity> BookingNumbers => Set<BookingNumberEntity>();
+    internal DbSet<UserSettingEntity> UserSettings => Set<UserSettingEntity>();
+    internal DbSet<PendingSelfEnrollmentEntity> PendingSelfEnrollments => Set<PendingSelfEnrollmentEntity>();
+    internal DbSet<CalendarEventEntity> CalendarEvents => Set<CalendarEventEntity>();
+    internal DbSet<CalendarCategoryEntity> CalendarCategories => Set<CalendarCategoryEntity>();
+    internal DbSet<CalendarEventParticipantEntity> CalendarEventParticipants => Set<CalendarEventParticipantEntity>();
+    internal DbSet<CalendarEventSubscriptionEntity> CalendarEventSubscriptions => Set<CalendarEventSubscriptionEntity>();
+    internal DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
+    internal DbSet<CalendarReminderLogEntity> CalendarReminderLogs => Set<CalendarReminderLogEntity>();
+    internal DbSet<CalendarFeedTokenEntity> CalendarFeedTokens => Set<CalendarFeedTokenEntity>();
+    internal DbSet<CalendarSettingsEntity> CalendarSettings => Set<CalendarSettingsEntity>();
+    internal DbSet<UserRecoveryCodeEntity> UserRecoveryCodes => Set<UserRecoveryCodeEntity>();
+    internal DbSet<UserDeviceEntity> UserDevices => Set<UserDeviceEntity>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -81,6 +81,11 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<ContributionPlanEntity>()
             .HasQueryFilter(nameof(QueryFilter.SOFT_DELETE), x => x.DeletedAt == null);
+
+        modelBuilder.Entity<ContributionPlanEntity>()
+            .HasIndex(x => x.TenantId, "IX_ContributionPlans_tenant_id_default")
+            .IsUnique()
+            .HasFilter("is_default AND deleted_at IS NULL");
 
 
         modelBuilder.Entity<MemberEntity>()
@@ -244,7 +249,7 @@ public class AppDbContext : DbContext
             .HasQueryFilter(nameof(QueryFilter.SOFT_DELETE), x => x.DeletedAt == null);
 
         modelBuilder.Entity<CalendarEventEntity>()
-            .HasIndex(x => new { x.StartAt, x.SeriesEndAt });
+            .HasIndex(x => new { x.TenantId, x.StartAt, x.SeriesEndAt });
 
         modelBuilder.Entity<CalendarEventEntity>()
             .HasOne(x => x.Owner)
@@ -313,7 +318,8 @@ public class AppDbContext : DbContext
             .HasQueryFilter(nameof(QueryFilter.SOFT_DELETE), x => x.DeletedAt == null);
 
         modelBuilder.Entity<NotificationEntity>()
-            .HasIndex(x => new { x.UserId, x.ReadAt });
+            .HasIndex(x => new { x.TenantId, x.UserId, x.CreatedAt })
+            .IsDescending(false, false, true);
 
         modelBuilder.Entity<NotificationEntity>()
             .HasOne(x => x.User)
@@ -357,29 +363,29 @@ public class AppDbContext : DbContext
             .OnDelete(DeleteBehavior.Cascade);
 
 
-        ConfigureTenant<AuditLogEntity>(modelBuilder);
+        ConfigureTenant<AuditLogEntity>(modelBuilder, tenantIndex: false);
         ConfigureTenant<BookingNumberEntity>(modelBuilder);
         ConfigureTenant<CalendarCategoryEntity>(modelBuilder);
-        ConfigureTenant<CalendarEventEntity>(modelBuilder);
+        ConfigureTenant<CalendarEventEntity>(modelBuilder, tenantIndex: false);
         ConfigureTenant<CalendarEventParticipantEntity>(modelBuilder);
         ConfigureTenant<CalendarEventSubscriptionEntity>(modelBuilder);
         ConfigureTenant<CalendarFeedTokenEntity>(modelBuilder);
         ConfigureTenant<CalendarReminderLogEntity>(modelBuilder);
         ConfigureTenant<CalendarSettingsEntity>(modelBuilder);
-        ConfigureTenant<ContributionEntity>(modelBuilder);
+        ConfigureTenant<ContributionEntity>(modelBuilder, tenantIndex: false);
         ConfigureTenant<ContributionPlanEntity>(modelBuilder);
         ConfigureTenant<CreditorConfigEntity>(modelBuilder);
         ConfigureTenant<IncomeCategoryEntity>(modelBuilder);
-        ConfigureTenant<IncomeEntity>(modelBuilder);
+        ConfigureTenant<IncomeEntity>(modelBuilder, tenantIndex: false);
         ConfigureTenant<LinkSettingsEntity>(modelBuilder);
         ConfigureTenant<MailSettingsEntity>(modelBuilder);
         ConfigureTenant<MemberCategoryEntity>(modelBuilder);
-        ConfigureTenant<MemberEntity>(modelBuilder);
-        ConfigureTenant<NotificationEntity>(modelBuilder);
+        ConfigureTenant<MemberEntity>(modelBuilder, tenantIndex: false);
+        ConfigureTenant<NotificationEntity>(modelBuilder, tenantIndex: false);
         ConfigureTenant<PaymentAcknowledgementEntity>(modelBuilder);
         ConfigureTenant<PendingSelfEnrollmentEntity>(modelBuilder);
         ConfigureTenant<ReceiptCategoryEntity>(modelBuilder);
-        ConfigureTenant<ReceiptEntity>(modelBuilder);
+        ConfigureTenant<ReceiptEntity>(modelBuilder, tenantIndex: false);
         ConfigureTenant<ReceiptFileEntity>(modelBuilder);
         ConfigureTenant<SepaExportEntity>(modelBuilder);
         ConfigureTenant<UserDeviceEntity>(modelBuilder);
@@ -389,6 +395,18 @@ public class AppDbContext : DbContext
         ConfigureTenant<WebPageConfigEntity>(modelBuilder);
         ConfigureTenant<EnrollFormSettingsEntity>(modelBuilder);
         modelBuilder.Entity<EnrollFormSettingsEntity>().HasIndex(x => x.TenantId).IsUnique();
+
+        ConfigureSingleton<CreditorConfigEntity>(modelBuilder, "IX_CreditorConfigs_tenant_id_active");
+        ConfigureSingleton<WebPageConfigEntity>(modelBuilder, "IX_WebPageConfigs_tenant_id_active");
+        ConfigureSingleton<MailSettingsEntity>(modelBuilder, "IX_MailSettings_tenant_id_active");
+        ConfigureSingleton<CalendarSettingsEntity>(modelBuilder, "IX_CalendarSettings_tenant_id_active");
+
+        modelBuilder.Entity<MemberEntity>().HasIndex(x => new { x.TenantId, x.MemberNumber });
+        modelBuilder.Entity<ContributionEntity>().HasIndex(x => new { x.TenantId, x.MemberId });
+        modelBuilder.Entity<ContributionEntity>().HasIndex(x => new { x.TenantId, x.DueDate });
+        modelBuilder.Entity<ReceiptEntity>().HasIndex(x => new { x.TenantId, x.ReceiptDate });
+        modelBuilder.Entity<IncomeEntity>().HasIndex(x => new { x.TenantId, x.IncomeDate });
+        modelBuilder.Entity<AuditLogEntity>().HasIndex(x => new { x.TenantId, x.CreatedAt }).IsDescending(false, true);
 
         if (Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
         {
@@ -419,10 +437,19 @@ public class AppDbContext : DbContext
         }
     }
 
-    private void ConfigureTenant<T>(ModelBuilder modelBuilder) where T : TenantScopedEntity
+    private static void ConfigureSingleton<T>(ModelBuilder modelBuilder, string indexName) where T : TenantScopedEntity
+    {
+        modelBuilder.Entity<T>()
+            .HasIndex(x => x.TenantId, indexName)
+            .IsUnique()
+            .HasFilter("deleted_at IS NULL");
+    }
+
+    private void ConfigureTenant<T>(ModelBuilder modelBuilder, bool tenantIndex = true) where T : TenantScopedEntity
     {
         modelBuilder.Entity<T>().HasQueryFilter(nameof(QueryFilter.TENANT), x => x.TenantId == CurrentTenantId);
-        modelBuilder.Entity<T>().HasIndex(x => x.TenantId);
+        if (tenantIndex)
+            modelBuilder.Entity<T>().HasIndex(x => x.TenantId);
         modelBuilder.Entity<T>()
             .HasOne<TenantEntity>()
             .WithMany()
@@ -430,18 +457,33 @@ public class AppDbContext : DbContext
             .OnDelete(DeleteBehavior.Restrict);
     }
 
+    // Stamps the tenant on new rows and guards every write against crossing the tenant boundary
     private void StampTenant()
     {
+        Guid tenantId = CurrentTenantId;
+
         foreach (EntityEntry<TenantScopedEntity> entry in ChangeTracker.Entries<TenantScopedEntity>())
         {
-            if (entry.State != EntityState.Added || entry.Entity.TenantId != Guid.Empty)
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
                 continue;
 
-            Guid tenantId = CurrentTenantId;
             if (tenantId == Guid.Empty)
                 throw new InvalidOperationException("No tenant is resolved for this operation.");
 
-            entry.Entity.TenantId = tenantId;
+            if (entry.State == EntityState.Added && entry.Entity.TenantId == Guid.Empty)
+            {
+                entry.Entity.TenantId = tenantId;
+                continue;
+            }
+
+            PropertyEntry<TenantScopedEntity, Guid> tenantProperty = entry.Property(x => x.TenantId);
+            if (entry.State != EntityState.Added && tenantProperty.OriginalValue != tenantProperty.CurrentValue)
+                throw new TenantViolationException(
+                    $"The tenant of an existing {entry.Metadata.ClrType.Name} must not be changed.");
+
+            if (entry.Entity.TenantId != tenantId)
+                throw new TenantViolationException(
+                    $"A {entry.Metadata.ClrType.Name} of another tenant must not be {entry.State.ToString().ToLowerInvariant()} in this context.");
         }
     }
 

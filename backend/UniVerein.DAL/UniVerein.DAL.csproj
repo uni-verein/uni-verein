@@ -12,6 +12,10 @@
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
+        <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0">
+          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+          <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
 
         <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
@@ -21,7 +25,15 @@
     </ItemGroup>
 
     <ItemGroup>
+      <InternalsVisibleTo Include="UniVerein.IntegrationTests" />
+    </ItemGroup>
+
+    <ItemGroup>
       <Folder Include="Migrations\" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <AdditionalFiles Include="$(MSBuildThisFileDirectory)../BannedSymbols.txt" Link="BannedSymbols.txt" />
     </ItemGroup>
 
 </Project>

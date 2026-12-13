@@ -15,11 +15,11 @@ public class BookingNumberService
 {
     private const int MaxNumberingAttempts = 3;
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
 
-    public BookingNumberService(AppDbContext db)
+    public BookingNumberService(TenantRepository repo)
     {
-        _db = db;
+        _repo = repo;
     }
 
     public Task<BookingNumberEntity?> TryAssignContributionAsync(ContributionEntity contribution, DateTime paymentDate)
@@ -44,22 +44,22 @@ public class BookingNumberService
     {
         List<(BookingKind Kind, DateTime PaymentDate, DateTimeOffset CreatedAt, Guid Id, Action<BookingNumberEntity> Bind)> pending = new();
 
-        var contributions = await _db.Contributions
-            .Where(x => x.Paid != null && x.PaymentDate != null && !_db.BookingNumbers.Any(b => b.ContributionId == x.Id))
+        var contributions = await _repo.Query<ContributionEntity>()
+            .Where(x => x.Paid != null && x.PaymentDate != null && !_repo.Query<BookingNumberEntity>().Any(b => b.ContributionId == x.Id))
             .Select(x => new { x.Id, PaymentDate = x.PaymentDate!.Value, x.CreatedAt })
             .ToListAsync();
         pending.AddRange(contributions.Select(x => (BookingKind.INCOME, x.PaymentDate, x.CreatedAt, x.Id,
             (Action<BookingNumberEntity>)(n => n.ContributionId = x.Id))));
 
-        var incomes = await _db.Incomes
-            .Where(x => x.Paid != null && x.PaymentDate != null && !_db.BookingNumbers.Any(b => b.IncomeId == x.Id))
+        var incomes = await _repo.Query<IncomeEntity>()
+            .Where(x => x.Paid != null && x.PaymentDate != null && !_repo.Query<BookingNumberEntity>().Any(b => b.IncomeId == x.Id))
             .Select(x => new { x.Id, PaymentDate = x.PaymentDate!.Value, x.CreatedAt })
             .ToListAsync();
         pending.AddRange(incomes.Select(x => (BookingKind.INCOME, x.PaymentDate, x.CreatedAt, x.Id,
             (Action<BookingNumberEntity>)(n => n.IncomeId = x.Id))));
 
-        var receipts = await _db.Receipts
-            .Where(x => x.Paid != null && x.PaymentDate != null && !_db.BookingNumbers.Any(b => b.ReceiptId == x.Id))
+        var receipts = await _repo.Query<ReceiptEntity>()
+            .Where(x => x.Paid != null && x.PaymentDate != null && !_repo.Query<BookingNumberEntity>().Any(b => b.ReceiptId == x.Id))
             .Select(x => new { x.Id, PaymentDate = x.PaymentDate!.Value, x.CreatedAt })
             .ToListAsync();
         pending.AddRange(receipts.Select(x => (BookingKind.EXPENSE, x.PaymentDate, x.CreatedAt, x.Id,
@@ -68,23 +68,23 @@ public class BookingNumberService
         foreach (IGrouping<(BookingKind Kind, int Year), (BookingKind Kind, DateTime PaymentDate, DateTimeOffset CreatedAt, Guid Id, Action<BookingNumberEntity> Bind)> group
                  in pending.GroupBy(x => (x.Kind, x.PaymentDate.Year)))
         {
-            int sequence = await _db.BookingNumbers
+            int sequence = await _repo.Query<BookingNumberEntity>()
                 .Where(x => x.Year == group.Key.Year && x.Kind == group.Key.Kind)
                 .MaxAsync(x => (int?)x.Sequence) ?? 0;
             foreach ((BookingKind Kind, DateTime PaymentDate, DateTimeOffset CreatedAt, Guid Id, Action<BookingNumberEntity> Bind) item in group.OrderBy(x => x.PaymentDate).ThenBy(x => x.CreatedAt).ThenBy(x => x.Id))
             {
                 BookingNumberEntity number = new() { Id = Guid.NewGuid(), Year = group.Key.Year, Kind = group.Key.Kind, Sequence = ++sequence };
                 item.Bind(number);
-                await _db.BookingNumbers.AddAsync(number);
+                _repo.Add(number);
             }
         }
 
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
     }
 
     public async Task<Dictionary<Guid, string>> GetContributionNumbersAsync(IReadOnlyCollection<Guid> ids)
     {
-        List<BookingNumberEntity> numbers = await _db.BookingNumbers
+        List<BookingNumberEntity> numbers = await _repo.Query<BookingNumberEntity>()
             .Where(x => x.ContributionId != null && ids.Contains(x.ContributionId.Value))
             .ToListAsync();
         return numbers.ToDictionary(x => x.ContributionId!.Value, x => x.Number);
@@ -92,7 +92,7 @@ public class BookingNumberService
 
     public async Task<Dictionary<Guid, string>> GetIncomeNumbersAsync(IReadOnlyCollection<Guid> ids)
     {
-        List<BookingNumberEntity> numbers = await _db.BookingNumbers
+        List<BookingNumberEntity> numbers = await _repo.Query<BookingNumberEntity>()
             .Where(x => x.IncomeId != null && ids.Contains(x.IncomeId.Value))
             .ToListAsync();
         return numbers.ToDictionary(x => x.IncomeId!.Value, x => x.Number);
@@ -100,7 +100,7 @@ public class BookingNumberService
 
     public async Task<Dictionary<Guid, string>> GetReceiptNumbersAsync(IReadOnlyCollection<Guid> ids)
     {
-        List<BookingNumberEntity> numbers = await _db.BookingNumbers
+        List<BookingNumberEntity> numbers = await _repo.Query<BookingNumberEntity>()
             .Where(x => x.ReceiptId != null && ids.Contains(x.ReceiptId.Value))
             .ToListAsync();
         return numbers.ToDictionary(x => x.ReceiptId!.Value, x => x.Number);
@@ -111,17 +111,17 @@ public class BookingNumberService
     {
         for (int attempt = 1; attempt <= MaxNumberingAttempts; attempt++)
         {
-            BookingNumberEntity? existing = await _db.BookingNumbers.FirstOrDefaultAsync(owner);
+            BookingNumberEntity? existing = await _repo.Query<BookingNumberEntity>().FirstOrDefaultAsync(owner);
             if (existing != null)
             {
                 if (existing.Year != year)
                     return null;
 
-                await _db.SaveChangesAsync();
+                await _repo.SaveChangesAsync();
                 return existing;
             }
 
-            int lastSequence = await _db.BookingNumbers
+            int lastSequence = await _repo.Query<BookingNumberEntity>()
                 .Where(x => x.Year == year && x.Kind == kind)
                 .MaxAsync(x => (int?)x.Sequence) ?? 0;
             BookingNumberEntity draft = new() { Id = Guid.NewGuid(), Year = year, Kind = kind, Sequence = lastSequence + 1 };
@@ -129,14 +129,14 @@ public class BookingNumberService
 
             try
             {
-                await _db.BookingNumbers.AddAsync(draft);
-                await _db.SaveChangesAsync();
+                _repo.Add(draft);
+                await _repo.SaveChangesAsync();
                 Log.Information("BookingNumberService: TryAssignAsync -> Booking number {Number} assigned.", draft.Number);
                 return draft;
             }
             catch (DbUpdateException) when (attempt < MaxNumberingAttempts)
             {
-                _db.Entry(draft).State = EntityState.Detached;
+                _repo.Detach(draft);
             }
         }
 

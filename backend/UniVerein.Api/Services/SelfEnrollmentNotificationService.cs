@@ -15,27 +15,27 @@ namespace UniVerein.Api.Services;
 
 public class SelfEnrollmentNotificationService
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly MailService _mailService;
     private readonly CryptoService _crypto;
 
-    public SelfEnrollmentNotificationService(AppDbContext db, MailService mailService, CryptoService crypto)
+    public SelfEnrollmentNotificationService(TenantRepository repo, MailService mailService, CryptoService crypto)
     {
-        _db = db;
+        _repo = repo;
         _mailService = mailService;
         _crypto = crypto;
     }
 
     public async Task NotifyAsync(PendingSelfEnrollmentEntity pending)
     {
-        MailSettingsEntity? mailSettings = await _db.MailSettings.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        MailSettingsEntity? mailSettings = await _repo.Query<MailSettingsEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
         if (mailSettings == null)
         {
             Log.Warning("SelfEnrollmentNotificationService: No mail settings configured, skipping notification.");
             return;
         }
 
-        List<UserEntity> recipients = await _db.UserSettings
+        List<UserEntity> recipients = await _repo.Query<UserSettingEntity>()
             .Where(s => s.Type == UserSettingType.SELF_ENROLLMENT_NOTIFICATION && s.Enabled)
             .Select(s => s.User)
             .ToListAsync();

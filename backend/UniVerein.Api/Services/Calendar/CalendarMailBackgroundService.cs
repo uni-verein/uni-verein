@@ -126,22 +126,22 @@ public class CalendarMailBackgroundService : BackgroundService
     private async Task<List<(Guid UserId, string Email)>> ResolveRecipientsAsync(CalendarMailJob job)
     {
         using IServiceScope scope = _scopeFactory.CreateTenantScope(job.TenantId);
-        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         CryptoService crypto = scope.ServiceProvider.GetRequiredService<CryptoService>();
+        TenantRepository repo = scope.ServiceProvider.GetRequiredService<TenantRepository>();
 
-        MailSettingsEntity? mailSettings = await db.MailSettings.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        MailSettingsEntity? mailSettings = await repo.Query<MailSettingsEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
         if (mailSettings == null)
         {
             Log.Warning("CalendarMailBackgroundService: No mail settings configured, skipping calendar mail.");
             return [];
         }
 
-        List<Guid> optedOutUserIds = await db.UserSettings
+        List<Guid> optedOutUserIds = await repo.Query<UserSettingEntity>()
             .Where(s => s.Type == job.SettingType && !s.Enabled && job.UserIds.Contains(s.UserId))
             .Select(s => s.UserId)
             .ToListAsync();
 
-        List<UserEntity> users = await db.Users
+        List<UserEntity> users = await repo.Query<UserEntity>()
             .Where(u => job.UserIds.Contains(u.Id) && !optedOutUserIds.Contains(u.Id))
             .ToListAsync();
 

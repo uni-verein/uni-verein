@@ -883,7 +883,7 @@ public class PendingSelfEnrollmentControllerTests : IntegrationTestBase
             BulkMail = BulkMail.ALLOWED,
             StartOfStudies = DateTimeOffset.UtcNow,
             TaskWithinTheClub = TaskWithinTheClub.MEMBER,
-            MemberCategoryId = Guid.Parse(Program.MemberCategoriesAlumni),
+            MemberCategoryId = Guid.Parse(TestCategoryIds.Alumni),
             EntryDate = DateTimeOffset.UtcNow
         };
 
@@ -920,7 +920,7 @@ public class PendingSelfEnrollmentControllerTests : IntegrationTestBase
             BulkMail = BulkMail.ALLOWED,
             StartOfStudies = DateTimeOffset.UtcNow,
             MotivationEncrypted = _cryptoService.Encrypt("Studiere Informatik."),
-            MemberCategoryId = assignCategory ? (memberCategoryId ?? Guid.Parse(Program.MemberCategoriesAlumni)) : null,
+            MemberCategoryId = assignCategory ? (memberCategoryId ?? Guid.Parse(TestCategoryIds.Alumni)) : null,
             IBAN_Encrypted = iban != null ? _cryptoService.Encrypt(iban) : null,
             IBAN_Hash = iban != null ? _cryptoService.Hash(iban) : null,
             SepaConsent = sepaConsent

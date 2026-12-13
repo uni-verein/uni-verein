@@ -121,7 +121,7 @@ public abstract class IntegrationTestBase : IClassFixture<UniVereinWebApplicatio
         return actorId;
     }
 
-    protected async Task WithDbContext(Func<AppDbContext, Task> action)
+    internal async Task WithDbContext(Func<AppDbContext, Task> action)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

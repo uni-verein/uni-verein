@@ -15,13 +15,13 @@ namespace UniVerein.Api.Services.Sepa;
 
 public class SepaService
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CryptoService _crypto;
     private readonly SepaDdXmlBuilder _builder;
 
-    public SepaService(AppDbContext db, CryptoService crypto)
+    public SepaService(TenantRepository repo, CryptoService crypto)
     {
-        _db = db;
+        _repo = repo;
         _crypto = crypto;
         _builder = new SepaDdXmlBuilder();
     }
@@ -79,7 +79,7 @@ public class SepaService
     private async Task<List<DirectDebitTransaction>> GetTransactions(Guid exportId, bool creditorPspOutsideEea)
     {
         DateTime today = DateTime.UtcNow.Date;
-        List<ContributionEntity> contributions = await _db.Contributions
+        List<ContributionEntity> contributions = await _repo.Query<ContributionEntity>()
             .Include(c => c.MemberEntity)
             .ThenInclude(m => m.ContributionPlan)
             .Where(c =>

@@ -27,16 +27,16 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class UsersController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CryptoService _cryptoService;
     private readonly TimeProvider _timeProvider;
     private readonly AuditService _auditService;
     private readonly JwtService _jwt;
 
-    public UsersController(AppDbContext db, CryptoService cryptoService, TimeProvider timeProvider, AuditService auditService,
+    public UsersController(TenantRepository repo, CryptoService cryptoService, TimeProvider timeProvider, AuditService auditService,
         JwtService jwt)
     {
-        _db = db;
+        _repo = repo;
         _cryptoService = cryptoService;
         _timeProvider = timeProvider;
         _auditService = auditService;
@@ -47,7 +47,7 @@ public class UsersController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<UserResult>>> GetAllAsync()
     {
-        List<UserEntity> users = await _db.Users.ToListAsync();
+        List<UserEntity> users = await _repo.Query<UserEntity>().ToListAsync();
         List<UserResult> result = users.Select(u => new UserResult()
         {
             Id = u.Id,
@@ -72,7 +72,7 @@ public class UsersController : ControllerBase
         if (!Guid.TryParse(userIdClaim, out Guid id))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "User not valid."));
 
-        UserEntity? userEntity = await _db.Users.FirstOrDefaultAsync(x => x.Id == id);
+        UserEntity? userEntity = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (userEntity == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "User not found.",
@@ -113,7 +113,7 @@ public class UsersController : ControllerBase
         if (!string.IsNullOrWhiteSpace(request.Email) && request.Email.Length > 50)
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "Email length must be less 50 characters."));
-        if (await _db.Users.AnyAsync(u => u.Username == request.Username))
+        if (await _repo.Query<UserEntity>().AnyAsync(u => u.Username == request.Username))
             return Conflict(new ApiResults.ErrorResults.ConflictResult(errorCode: ApiErrorCodes.CONFLICT_RESOURCE_ALREADY_EXISTS,
                 errorMessage: "Username already exists.",
                 moreInfo: "User with same name already exists. Try a other name."));
@@ -126,8 +126,8 @@ public class UsersController : ControllerBase
             PasswordHash = CryptoService.HashPassword(request.Password)
         };
 
-        await _db.Users.AddAsync(user);
-        await _db.SaveChangesAsync();
+        _repo.Add(user);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.CREATE, nameof(UserEntity),
             new { UserId = user.Id, user.Username, user.Role });
         Log.Information("UsersController: CreateAsync -> User {UserId} created with role {Role} by {ActorId}.",
@@ -148,7 +148,7 @@ public class UsersController : ControllerBase
     [HttpPatch("{id}")]
     public async Task<ActionResult<UserResult>> UpdateAsync([FromRoute] Guid id, [FromBody] UserUpdateRequest request)
     {
-        UserEntity? user = await _db.Users.FindAsync(id);
+        UserEntity? user = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (user == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "User not found.",
@@ -170,7 +170,7 @@ public class UsersController : ControllerBase
                 return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                     moreInfo: "Username length must be greater than 0 or less 51 characters."));
 
-            if (await _db.Users.AnyAsync(u => u.Username == request.Username && u.Id != id))
+            if (await _repo.Query<UserEntity>().AnyAsync(u => u.Username == request.Username && u.Id != id))
                 return Conflict(new ApiResults.ErrorResults.ConflictResult(errorCode: ApiErrorCodes.CONFLICT_RESOURCE_ALREADY_EXISTS,
                     errorMessage: "Username already exists.",
                     moreInfo: "User with same name already exists. Try a other name."));
@@ -210,8 +210,8 @@ public class UsersController : ControllerBase
             changedFields.Add("role");
         }
 
-        _db.Users.Update(user);
-        await _db.SaveChangesAsync();
+        _repo.Update(user);
+        await _repo.SaveChangesAsync();
         if (changedFields.Contains("password") && IsCurrentUser(id))
             _jwt.IssueSession(HttpContext, user);
 
@@ -233,7 +233,7 @@ public class UsersController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteAsync([FromRoute] Guid id)
     {
-        UserEntity? user = await _db.Users.FindAsync(id);
+        UserEntity? user = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (user == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "User not found.",
@@ -244,8 +244,8 @@ public class UsersController : ControllerBase
                 errorMessage: "Admins cannot delete their own account.",
                 moreInfo: "Self-deletion is not allowed for admin accounts."));
 
-        _db.Remove(user);
-        await _db.SaveChangesAsync();
+        _repo.Remove(user);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.SOFT_DELETE, nameof(UserEntity),
             new { UserId = id, user.Username, user.Role });
         Log.Information("UsersController: DeleteAsync -> User {UserId} deleted by {ActorId}.", id, HttpContext.GetActorId());
@@ -280,7 +280,7 @@ public class UsersController : ControllerBase
             user.FailedAttempts = LoginGuard.GetEffectiveFailedAttempts(user.FailedAttempts, user.LastFailedLoginAttempt, now) + 1;
             user.LastFailedLoginAttempt = now;
             user.BlockingLoginTimeout = LoginGuard.GetLockoutReleaseTime(user.FailedAttempts, now);
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
             Log.Warning("UsersController: VerifyCurrentPasswordAsync -> Wrong current password for user {UserId}, failed attempts: {FailedAttempts}, locked: {Locked}.",
                 user.Id, user.FailedAttempts, user.BlockingLoginTimeout.HasValue);
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Current password is incorrect."));

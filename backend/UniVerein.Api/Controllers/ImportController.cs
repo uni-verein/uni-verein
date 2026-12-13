@@ -34,9 +34,10 @@ public class ImportController : ControllerBase
 {
     private const long MaxCsvFileSizeBytes = 10L * 1024 * 1024;
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CryptoService _crypto;
     private readonly AuditService _auditService;
+    private readonly ReferenceDataService _referenceDataService;
 
     private readonly Dictionary<string, AcademicDegree> _academicDegreeMapping = new()
     {
@@ -114,9 +115,11 @@ public class ImportController : ControllerBase
         ["docent"] = AcademicDegree.DOCENT,
     };
 
-    public ImportController(AppDbContext db, CryptoService crypto, AuditService auditService)
+    public ImportController(TenantRepository repo, CryptoService crypto, AuditService auditService,
+        ReferenceDataService referenceDataService)
     {
-        _db = db;
+        _repo = repo;
+        _referenceDataService = referenceDataService;
         _crypto = crypto;
         _auditService = auditService;
     }
@@ -127,7 +130,7 @@ public class ImportController : ControllerBase
         Log.Information("ImportController: UploadCsvAsync -> Try to import a csv file of {SizeBytes} bytes by {ActorId}.",
             file.Length, HttpContext.GetActorId());
 
-        if (await _db.Members.AnyAsync(x => x.DeletedAt == null))
+        if (await _repo.Query<MemberEntity>().AnyAsync(x => x.DeletedAt == null))
         {
             Log.Warning("ImportController: UploadCsvAsync -> This endpoint can only be used on empty member list");
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "This endpoint can only be used on empty member list."));
@@ -211,8 +214,8 @@ public class ImportController : ControllerBase
 
     private async Task ImportMembers(List<(ImportCsvRowData row, int rowNumber)> records)
     {
-        List<ContributionPlanEntity> contributionPlanEntities = await _db.ContributionPlans.ToListAsync();
-        List<MemberCategoryEntity> memberCategories = await _db.MemberCategories.ToListAsync();
+        List<ContributionPlanEntity> contributionPlanEntities = await _repo.Query<ContributionPlanEntity>().ToListAsync();
+        List<MemberCategoryEntity> memberCategories = await _repo.Query<MemberCategoryEntity>().ToListAsync();
         foreach ((ImportCsvRowData record, _) in records)
         {
             ContributionPlanEntity? contributionPlan =
@@ -270,10 +273,10 @@ public class ImportController : ControllerBase
                 ContributionPlan = contributionPlan
             };
 
-            await _db.Members.AddAsync(member);
+            _repo.Add(member);
         }
 
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
     }
 
     [HttpGet("example")]
@@ -337,7 +340,7 @@ public class ImportController : ControllerBase
     {
         Log.Information("ImportController: ExportCsvAsync -> Try to export member data by {ActorId}.", HttpContext.GetActorId());
 
-        List<MemberEntity> members = await _db.Members
+        List<MemberEntity> members = await _repo.Query<MemberEntity>()
             .Include(x => x.ContributionPlan)
             .Include(x => x.MemberCategory)
             .ToListAsync();
@@ -411,16 +414,15 @@ public class ImportController : ControllerBase
                     Interval = Interval.YEARLY,
                     Name = contributionAmount.ToString(CultureInfo.CreateSpecificCulture("de-DE"))
                 };
-                await _db.ContributionPlans.AddAsync(contributionPlan);
-                await _db.SaveChangesAsync();
+                _repo.Add(contributionPlan);
+                await _repo.SaveChangesAsync();
                 contributionPlans.Add(contributionPlan);
             }
 
             return contributionPlan;
         }
 
-        return await _db.ContributionPlans.FirstOrDefaultAsync(x =>
-            x.Id == Guid.Parse(Program.ContributionPlanDefaultId));
+        return await _referenceDataService.GetDefaultContributionPlanAsync();
     }
 
     private async Task<MemberCategoryEntity?> GetMemberCategoryEntity(List<MemberCategoryEntity> memberCategories,
@@ -439,14 +441,14 @@ public class ImportController : ControllerBase
                     Category = memberCategoryName,
                     Name = memberCategoryName
                 };
-                await _db.MemberCategories.AddAsync(memberCategory);
-                await _db.SaveChangesAsync();
+                _repo.Add(memberCategory);
+                await _repo.SaveChangesAsync();
                 memberCategories.Add(memberCategory);
             }
 
             return memberCategory;
         }
 
-        return await _db.MemberCategories.FirstOrDefaultAsync(x => x.Id == Guid.Parse(Program.MemberCategoriesStudent));
+        return await _referenceDataService.GetStudentCategoryAsync();
     }
 }

@@ -16,15 +16,15 @@ public class AcknowledgementService
     private const int MaxNumberingAttempts = 3;
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CryptoService _cryptoService;
     private readonly TimeProvider _timeProvider;
     private readonly ClubIdentityService _clubIdentityService;
 
-    public AcknowledgementService(AppDbContext db, CryptoService cryptoService, TimeProvider timeProvider,
+    public AcknowledgementService(TenantRepository repo, CryptoService cryptoService, TimeProvider timeProvider,
         ClubIdentityService clubIdentityService)
     {
-        _db = db;
+        _repo = repo;
         _cryptoService = cryptoService;
         _timeProvider = timeProvider;
         _clubIdentityService = clubIdentityService;
@@ -51,7 +51,7 @@ public class AcknowledgementService
 
         for (int attempt = 1; attempt <= MaxNumberingAttempts; attempt++)
         {
-            int lastSequence = await _db.PaymentAcknowledgements
+            int lastSequence = await _repo.Query<PaymentAcknowledgementEntity>()
                 .Where(x => x.Year == draft.Year)
                 .MaxAsync(x => (int?)x.Sequence) ?? 0;
             draft.Id = Guid.NewGuid();
@@ -59,14 +59,14 @@ public class AcknowledgementService
 
             try
             {
-                await _db.PaymentAcknowledgements.AddAsync(draft);
-                await _db.SaveChangesAsync();
+                _repo.Add(draft);
+                await _repo.SaveChangesAsync();
                 Log.Information("AcknowledgementService: IssueAsync -> Acknowledgement {Number} issued.", draft.Number);
                 return new AcknowledgementIssueResult { Outcome = AcknowledgementOutcome.ISSUED, Acknowledgement = draft };
             }
             catch (DbUpdateException) when (attempt < MaxNumberingAttempts)
             {
-                _db.Entry(draft).State = EntityState.Detached;
+                _repo.Detach(draft);
                 existing = await FindAsync(source, id);
                 if (existing != null)
                     return new AcknowledgementIssueResult { Outcome = AcknowledgementOutcome.EXISTING, Acknowledgement = existing };
@@ -79,13 +79,13 @@ public class AcknowledgementService
     private async Task<PaymentAcknowledgementEntity?> FindAsync(IncomeSource source, Guid id)
     {
         return source == IncomeSource.CONTRIBUTION
-            ? await _db.PaymentAcknowledgements.FirstOrDefaultAsync(x => x.ContributionId == id)
-            : await _db.PaymentAcknowledgements.FirstOrDefaultAsync(x => x.IncomeId == id);
+            ? await _repo.Query<PaymentAcknowledgementEntity>().FirstOrDefaultAsync(x => x.ContributionId == id)
+            : await _repo.Query<PaymentAcknowledgementEntity>().FirstOrDefaultAsync(x => x.IncomeId == id);
     }
 
     private async Task<(PaymentAcknowledgementEntity, AcknowledgementOutcome)?> SnapshotContributionAsync(Guid id)
     {
-        ContributionEntity? contribution = await _db.Contributions
+        ContributionEntity? contribution = await _repo.Query<ContributionEntity>()
             .Include(x => x.MemberEntity)
             .FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
         if (contribution == null)
@@ -108,7 +108,7 @@ public class AcknowledgementService
 
     private async Task<(PaymentAcknowledgementEntity, AcknowledgementOutcome)?> SnapshotIncomeAsync(Guid id)
     {
-        IncomeEntity? income = await _db.Incomes
+        IncomeEntity? income = await _repo.Query<IncomeEntity>()
             .Include(x => x.Category)
             .FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null);
         if (income == null)

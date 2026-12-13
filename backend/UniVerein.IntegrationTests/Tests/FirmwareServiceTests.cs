@@ -480,8 +480,8 @@ public class FirmwareServiceTests : IntegrationTestBase
         mockClients.Setup(c => c.Client(It.IsAny<string>())).Returns(mockClientProxy.Object);
         mockHubContext.Setup(h => h.Clients).Returns(mockClients.Object);
 
-        MailService mailService = new(db, _cryptoService, mockHubContext.Object, new FakeImapClient());
-        return new FirmwareService(httpClient, configuration, db, mailService, _cryptoService);
+        MailService mailService = new(new TenantRepository(db), _cryptoService, mockHubContext.Object, new FakeImapClient());
+        return new FirmwareService(httpClient, configuration, new TenantRepository(db), new GlobalRepository(db), mailService, _cryptoService);
     }
 
     private async Task<Guid> SetSeedAdminEmailAsync()

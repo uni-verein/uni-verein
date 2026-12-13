@@ -46,7 +46,7 @@ public class ContributionServiceTests : IntegrationTestBase
         Factory.FakeTime.SetUtcNow(new DateTimeOffset(2026, 5, 15, 0, 0, 0, TimeSpan.Zero));
         await CreateContributionEntityAsync(paid: DateTimeOffset.UtcNow.AddDays(-400));
         await CreateContributionEntityAsync(paid: DateTimeOffset.UtcNow.AddDays(-15));
-        ContributionService contributionService = new ContributionService(GetService<AppDbContext>(), Factory.FakeTime);
+        ContributionService contributionService = CreateContributionService();
 
         // Act
         await contributionService.GenerateDueContributions();
@@ -63,7 +63,7 @@ public class ContributionServiceTests : IntegrationTestBase
     {
         // Arrange
         Factory.FakeTime.SetUtcNow(new DateTimeOffset(2026, 5, 15, 0, 0, 0, TimeSpan.Zero));
-        ContributionService contributionService = new ContributionService(GetService<AppDbContext>(), Factory.FakeTime);
+        ContributionService contributionService = CreateContributionService();
 
         // Act
         await contributionService.GenerateDueContributions();
@@ -81,7 +81,7 @@ public class ContributionServiceTests : IntegrationTestBase
     {
         // Arrange
         Factory.FakeTime.SetUtcNow(new DateTimeOffset(2026, 5, 1, 0, 0, 0, TimeSpan.Zero));
-        ContributionService contributionService = new ContributionService(GetService<AppDbContext>(), Factory.FakeTime);
+        ContributionService contributionService = CreateContributionService();
 
         // Act
         await contributionService.GenerateDueContributions();
@@ -100,7 +100,7 @@ public class ContributionServiceTests : IntegrationTestBase
         // Arrange
         DateTimeOffset today = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero);
         Factory.FakeTime.SetUtcNow(today);
-        ContributionService contributionService = new ContributionService(GetService<AppDbContext>(), Factory.FakeTime);
+        ContributionService contributionService = CreateContributionService();
         await CreateMemberEntityAsync(Interval.MONTHLY);
         SepaExportEntity sepaExportEntity = await CreateSepaExportEntityAsync(today);
 
@@ -122,7 +122,7 @@ public class ContributionServiceTests : IntegrationTestBase
         // Arrange
         DateTimeOffset today = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero);
         Factory.FakeTime.SetUtcNow(today);
-        ContributionService contributionService = new ContributionService(GetService<AppDbContext>(), Factory.FakeTime);
+        ContributionService contributionService = CreateContributionService();
         MemberEntity memberEntity = await CreateMemberEntityAsync(Interval.MONTHLY);
 
         // Act
@@ -154,7 +154,7 @@ public class ContributionServiceTests : IntegrationTestBase
         // Arrange
         DateTimeOffset today = new DateTimeOffset(year, month, day, 0, 0, 0, TimeSpan.Zero);
         Factory.FakeTime.SetUtcNow(today);
-        ContributionService contributionService = new ContributionService(GetService<AppDbContext>(), Factory.FakeTime);
+        ContributionService contributionService = CreateContributionService();
         await CreateMemberEntityAsync(Interval.YEARLY);
 
         // Act
@@ -174,7 +174,7 @@ public class ContributionServiceTests : IntegrationTestBase
         // Arrange
         DateTimeOffset january = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
         Factory.FakeTime.SetUtcNow(january);
-        ContributionService contributionService = new ContributionService(GetService<AppDbContext>(), Factory.FakeTime);
+        ContributionService contributionService = CreateContributionService();
         MemberEntity memberEntity = await CreateMemberEntityAsync(Interval.YEARLY);
 
         // Act
@@ -196,7 +196,7 @@ public class ContributionServiceTests : IntegrationTestBase
         // Arrange
         DateTimeOffset march = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero);
         Factory.FakeTime.SetUtcNow(march);
-        ContributionService contributionService = new ContributionService(GetService<AppDbContext>(), Factory.FakeTime);
+        ContributionService contributionService = CreateContributionService();
         MemberEntity memberEntity = await CreateMemberEntityAsync(Interval.MONTHLY);
         await CreateMemberEntityAsync(Interval.YEARLY);
 
@@ -222,7 +222,7 @@ public class ContributionServiceTests : IntegrationTestBase
     {
         // Arrange
         Factory.FakeTime.SetUtcNow(new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero));
-        ContributionService contributionService = new ContributionService(GetService<AppDbContext>(), Factory.FakeTime);
+        ContributionService contributionService = CreateContributionService();
         MemberEntity activeMember = await CreateMemberEntityAsync(Interval.MONTHLY);
         await CreateMemberEntityAsync(Interval.MONTHLY, deletedAt: DateTimeOffset.UtcNow);
 
@@ -246,7 +246,7 @@ public class ContributionServiceTests : IntegrationTestBase
     {
         // Arrange
         Factory.FakeTime.SetUtcNow(new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero));
-        ContributionService contributionService = new ContributionService(GetService<AppDbContext>(), Factory.FakeTime);
+        ContributionService contributionService = CreateContributionService();
         MemberEntity activeMember = await CreateMemberEntityAsync(Interval.MONTHLY);
         await CreateMemberEntityAsync(Interval.MONTHLY, exitDate: new DateTimeOffset(2026, 2, 28, 0, 0, 0, TimeSpan.Zero));
 
@@ -267,7 +267,7 @@ public class ContributionServiceTests : IntegrationTestBase
     {
         // Arrange
         Factory.FakeTime.SetUtcNow(new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero));
-        ContributionService contributionService = new ContributionService(GetService<AppDbContext>(), Factory.FakeTime);
+        ContributionService contributionService = CreateContributionService();
         MemberEntity member = await CreateMemberEntityAsync(Interval.MONTHLY,
             exitDate: new DateTimeOffset(2026, 6, 30, 0, 0, 0, TimeSpan.Zero));
 
@@ -286,7 +286,7 @@ public class ContributionServiceTests : IntegrationTestBase
     {
         // Arrange
         Factory.FakeTime.SetUtcNow(new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero));
-        ContributionService contributionService = new ContributionService(GetService<AppDbContext>(), Factory.FakeTime);
+        ContributionService contributionService = CreateContributionService();
         await CreateMemberEntityAsync(Interval.MONTHLY, deletedAt: DateTimeOffset.UtcNow);
         await CreateMemberEntityAsync(Interval.MONTHLY, exitDate: new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
@@ -392,5 +392,11 @@ public class ContributionServiceTests : IntegrationTestBase
         await db.SaveChangesAsync();
 
         return memberEntity;
+    }
+
+    private ContributionService CreateContributionService()
+    {
+        AppDbContext db = GetService<AppDbContext>();
+        return new ContributionService(new TenantRepository(db), Factory.FakeTime);
     }
 }

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using UniVerein.Api.ApiResults.Calendar;
 using UniVerein.DAL.Data;
+using UniVerein.DAL.Entities;
 
 namespace UniVerein.Api.Controllers;
 
@@ -18,17 +19,17 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class CalendarUsersController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
 
-    public CalendarUsersController(AppDbContext db)
+    public CalendarUsersController(TenantRepository repo)
     {
-        _db = db;
+        _repo = repo;
     }
 
     [HttpGet]
     public async Task<ActionResult<CalendarUserResults>> GetAllAsync()
     {
-        List<CalendarUserResult> results = await _db.Users
+        List<CalendarUserResult> results = await _repo.Query<UserEntity>()
             .OrderBy(u => u.Username)
             .Select(u => new CalendarUserResult { Id = u.Id, Username = u.Username })
             .ToListAsync();

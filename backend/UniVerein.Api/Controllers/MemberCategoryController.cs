@@ -24,12 +24,12 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class MemberCategoriesController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly ReferenceDataService _referenceDataService;
 
-    public MemberCategoriesController(AppDbContext db, ReferenceDataService referenceDataService)
+    public MemberCategoriesController(TenantRepository repo, ReferenceDataService referenceDataService)
     {
-        _db = db;
+        _repo = repo;
         _referenceDataService = referenceDataService;
     }
 
@@ -66,7 +66,7 @@ public class MemberCategoriesController : ControllerBase
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Category length must be less long then 51 characters."));
         }
 
-        MemberCategoryEntity? memberCategory = await _db.MemberCategories.FirstOrDefaultAsync(c => c.Name == request.Name && c.Category == request.Category);
+        MemberCategoryEntity? memberCategory = await _repo.Query<MemberCategoryEntity>().FirstOrDefaultAsync(c => c.Name == request.Name && c.Category == request.Category);
 
         if (memberCategory != null && memberCategory.DeletedAt == null)
         {
@@ -80,7 +80,7 @@ public class MemberCategoriesController : ControllerBase
         if (memberCategory != null && memberCategory.DeletedAt != null)
         {
             memberCategory.DeletedAt = null;
-            _db.MemberCategories.Update(memberCategory);
+            _repo.Update(memberCategory);
         }
         else
         {
@@ -90,10 +90,10 @@ public class MemberCategoriesController : ControllerBase
                 Category = request.Category
             };
 
-            await _db.MemberCategories.AddAsync(memberCategory);
+            _repo.Add(memberCategory);
         }
 
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
 
         Log.Information(
             $"MemberCategoriesController: CreateAsync -> MemberCategory({request.Category}) successfully created.");
@@ -127,7 +127,7 @@ public class MemberCategoriesController : ControllerBase
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Category length must be less long then 51 characters."));
         }
 
-        if (await _db.MemberCategories.AnyAsync(x =>
+        if (await _repo.Query<MemberCategoryEntity>().AnyAsync(x =>
                 x.Id != id && x.Name == request.Name && x.Category == request.Category))
         {
             Log.Warning(
@@ -137,7 +137,7 @@ public class MemberCategoriesController : ControllerBase
                 moreInfo: "Member category with same name and category already exists. Try a other name and category."));
         }
 
-        MemberCategoryEntity? memberCategory = await _db.MemberCategories.FindAsync(id);
+        MemberCategoryEntity? memberCategory = await _repo.Query<MemberCategoryEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (memberCategory == null)
         {
             Log.Warning(
@@ -153,8 +153,8 @@ public class MemberCategoriesController : ControllerBase
             memberCategory.Category = request.Category;
         }
 
-        _db.MemberCategories.Update(memberCategory);
-        await _db.SaveChangesAsync();
+        _repo.Update(memberCategory);
+        await _repo.SaveChangesAsync();
 
         Log.Information(
             $"MemberCategoriesController: UpdateAsync -> Member category with ID: {id} successfully updated.");
@@ -170,18 +170,18 @@ public class MemberCategoriesController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteAsync([FromRoute] Guid id)
     {
-        MemberCategoryEntity? memberCategory = await _db.MemberCategories.FindAsync(id);
+        MemberCategoryEntity? memberCategory = await _repo.Query<MemberCategoryEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (memberCategory == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Member category not found.",
                 moreInfo: $"Member category with ID {id} not found."));
 
-        if (await _db.Members.AnyAsync(x => x.MemberCategoryId == memberCategory.Id && x.DeletedAt == null))
+        if (await _repo.Query<MemberEntity>().AnyAsync(x => x.MemberCategoryId == memberCategory.Id && x.DeletedAt == null))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "Member category could not be deleted because member category is assigned to a member."));
 
-        _db.Remove(memberCategory);
-        await _db.SaveChangesAsync();
+        _repo.Remove(memberCategory);
+        await _repo.SaveChangesAsync();
         return Ok();
     }
 }

@@ -14,4 +14,7 @@ public class ContributionPlanEntity : TenantScopedEntity
 
     [Column("interval")]
     public Interval Interval { get; set; } = Interval.YEARLY;
+
+    [Column("is_default")]
+    public bool IsDefault { get; set; }
 }

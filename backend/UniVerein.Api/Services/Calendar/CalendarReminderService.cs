@@ -18,14 +18,14 @@ public class CalendarReminderService
     private static readonly TimeSpan NotificationRetention = TimeSpan.FromDays(90);
     private static readonly TimeSpan ReminderLogRetention = TimeSpan.FromDays(30);
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CalendarNotificationService _notificationService;
     private readonly TimeProvider _timeProvider;
 
-    public CalendarReminderService(AppDbContext db, CalendarNotificationService notificationService,
+    public CalendarReminderService(TenantRepository repo, CalendarNotificationService notificationService,
         TimeProvider timeProvider)
     {
-        _db = db;
+        _repo = repo;
         _notificationService = notificationService;
         _timeProvider = timeProvider;
     }
@@ -36,7 +36,7 @@ public class CalendarReminderService
         DateTimeOffset horizon = now + MaxReminderLead + AllDayOffsetMargin;
         DateTimeOffset graceStart = now - TriggerGrace;
 
-        List<CalendarEventEntity> candidates = await _db.CalendarEvents
+        List<CalendarEventEntity> candidates = await _repo.Query<CalendarEventEntity>()
             .Where(e => e.ReminderMinutesBefore != null && e.StartAt < horizon && e.SeriesEndAt > graceStart)
             .Select(e => new CalendarEventEntity
             {
@@ -66,7 +66,7 @@ public class CalendarReminderService
             return 0;
 
         List<Guid> dueEventIds = due.Select(d => d.EventId).Distinct().ToList();
-        HashSet<(Guid, DateTimeOffset)> alreadySent = (await _db.CalendarReminderLogs
+        HashSet<(Guid, DateTimeOffset)> alreadySent = (await _repo.Query<CalendarReminderLogEntity>()
                 .Where(l => dueEventIds.Contains(l.EventId))
                 .Select(l => new { l.EventId, l.OccurrenceStart })
                 .ToListAsync())
@@ -78,7 +78,7 @@ public class CalendarReminderService
             return 0;
 
         List<Guid> pendingEventIds = due.Select(d => d.EventId).Distinct().ToList();
-        Dictionary<Guid, CalendarEventEntity> eventsById = await _db.CalendarEvents
+        Dictionary<Guid, CalendarEventEntity> eventsById = await _repo.Query<CalendarEventEntity>()
             .Include(e => e.Participants)
             .Include(e => e.Subscriptions)
             .Where(e => pendingEventIds.Contains(e.Id))
@@ -97,13 +97,13 @@ public class CalendarReminderService
 
         foreach (CalendarDueReminder reminder in reminders)
         {
-            _db.CalendarReminderLogs.Add(new CalendarReminderLogEntity
+            _repo.Add(new CalendarReminderLogEntity
             {
                 EventId = reminder.Event.Id,
                 OccurrenceStart = reminder.OccurrenceStart
             });
         }
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
         await _notificationService.NotifyRemindersAsync(reminders);
 
         foreach (CalendarDueReminder reminder in reminders)
@@ -118,10 +118,10 @@ public class CalendarReminderService
         DateTimeOffset notificationCutoff = now - NotificationRetention;
         DateTimeOffset logCutoff = now - ReminderLogRetention;
 
-        int notificationCount = await _db.Notifications.IgnoreQueryFilters(QueryFilter.SOFT_DELETE)
+        int notificationCount = await _repo.Query<NotificationEntity>().IgnoreQueryFilters(QueryFilter.SOFT_DELETE)
             .Where(n => n.CreatedAt < notificationCutoff)
             .ExecuteDeleteAsync();
-        int reminderLogCount = await _db.CalendarReminderLogs.IgnoreQueryFilters(QueryFilter.SOFT_DELETE)
+        int reminderLogCount = await _repo.Query<CalendarReminderLogEntity>().IgnoreQueryFilters(QueryFilter.SOFT_DELETE)
             .Where(l => l.OccurrenceStart < logCutoff)
             .ExecuteDeleteAsync();
 
@@ -134,7 +134,7 @@ public class CalendarReminderService
     {
         List<Guid> userIds = events.SelectMany(CandidateIds).Distinct().ToList();
 
-        return await _db.Users
+        return await _repo.Query<UserEntity>()
             .Where(u => userIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.Role == UserRole.ADMIN);
     }

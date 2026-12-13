@@ -296,4 +296,137 @@ public class TenantIsolationTests : IntegrationTestBase
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
+
+    [Fact]
+    public async Task NewEntity_WithForeignTenantId_IsRejected()
+    {
+        // Arrange
+        Guid otherTenant = await CreateTenantAsync();
+
+        // Act
+        Func<Task> saveAsync = () => WithDbContext(async db =>
+        {
+            db.MemberCategories.Add(new MemberCategoryEntity { TenantId = otherTenant, Category = "FOREIGN", Name = "Foreign" });
+            await db.SaveChangesAsync();
+        });
+        Func<Task> saveSync = () => WithDbContext(db =>
+        {
+            db.MemberCategories.Add(new MemberCategoryEntity { TenantId = otherTenant, Category = "FOREIGN", Name = "Foreign" });
+            db.SaveChanges();
+            return Task.CompletedTask;
+        });
+
+        // Assert
+        await Should.ThrowAsync<TenantViolationException>(saveAsync);
+        await Should.ThrowAsync<TenantViolationException>(saveSync);
+    }
+
+    [Fact]
+    public async Task NewEntity_WithTheTenantOfTheContextOrWithoutTenant_IsAccepted()
+    {
+        // Arrange
+        Guid explicitId = Guid.NewGuid();
+        Guid stampedId = Guid.NewGuid();
+
+        // Act
+        await WithDbContext(async db =>
+        {
+            db.MemberCategories.Add(new MemberCategoryEntity
+            {
+                Id = explicitId,
+                TenantId = TenantEntity.DefaultId,
+                Category = "OWN",
+                Name = "Own"
+            });
+            db.MemberCategories.Add(new MemberCategoryEntity { Id = stampedId, Category = "STAMPED", Name = "Stamped" });
+            await db.SaveChangesAsync();
+        });
+
+        // Assert
+        await WithDbContext(async db =>
+        {
+            (await db.MemberCategories.SingleAsync(x => x.Id == explicitId)).TenantId.ShouldBe(TenantEntity.DefaultId);
+            (await db.MemberCategories.SingleAsync(x => x.Id == stampedId)).TenantId.ShouldBe(TenantEntity.DefaultId);
+        });
+    }
+
+    [Fact]
+    public async Task ExistingEntity_ChangingItsTenantId_IsRejected()
+    {
+        // Arrange
+        Guid otherTenant = await CreateTenantAsync();
+        Guid categoryId = Guid.NewGuid();
+        await WithDbContext(async db =>
+        {
+            db.MemberCategories.Add(new MemberCategoryEntity { Id = categoryId, Category = "MOVE", Name = "Move" });
+            await db.SaveChangesAsync();
+        });
+
+        // Act
+        Func<Task> moveAsync = () => WithDbContext(async db =>
+        {
+            MemberCategoryEntity category = await db.MemberCategories.SingleAsync(x => x.Id == categoryId);
+            category.TenantId = otherTenant;
+            await db.SaveChangesAsync();
+        });
+        Func<Task> moveSync = () => WithDbContext(async db =>
+        {
+            MemberCategoryEntity category = await db.MemberCategories.SingleAsync(x => x.Id == categoryId);
+            category.TenantId = otherTenant;
+            db.SaveChanges();
+        });
+
+        // Assert
+        await Should.ThrowAsync<TenantViolationException>(moveAsync);
+        await Should.ThrowAsync<TenantViolationException>(moveSync);
+        await WithDbContext(async db =>
+            (await db.MemberCategories.SingleAsync(x => x.Id == categoryId)).TenantId.ShouldBe(TenantEntity.DefaultId));
+    }
+
+    [Fact]
+    public async Task ForeignEntity_AttachedFromTheOutside_CannotBeUpdatedOrDeleted()
+    {
+        // Arrange
+        Guid otherTenant = await CreateTenantAsync();
+        Guid foreignId = Guid.NewGuid();
+        await WithTenantContext(otherTenant, async db =>
+        {
+            db.MemberCategories.Add(new MemberCategoryEntity { Id = foreignId, Category = "FOREIGN", Name = "Foreign" });
+            await db.SaveChangesAsync();
+        });
+
+        // Act
+        Func<Task> update = () => WithDbContext(async db =>
+        {
+            db.MemberCategories.Update(new MemberCategoryEntity
+            {
+                Id = foreignId,
+                TenantId = otherTenant,
+                Category = "HACKED",
+                Name = "Hacked"
+            });
+            await db.SaveChangesAsync();
+        });
+        Func<Task> delete = () => WithDbContext(async db =>
+        {
+            db.MemberCategories.Remove(new MemberCategoryEntity
+            {
+                Id = foreignId,
+                TenantId = otherTenant,
+                Category = "FOREIGN",
+                Name = "Foreign"
+            });
+            await db.SaveChangesAsync();
+        });
+
+        // Assert
+        await Should.ThrowAsync<TenantViolationException>(update);
+        await Should.ThrowAsync<TenantViolationException>(delete);
+        await WithTenantContext(otherTenant, async db =>
+        {
+            MemberCategoryEntity category = await db.MemberCategories.SingleAsync(x => x.Id == foreignId);
+            category.Category.ShouldBe("FOREIGN");
+            category.DeletedAt.ShouldBeNull();
+        });
+    }
 }

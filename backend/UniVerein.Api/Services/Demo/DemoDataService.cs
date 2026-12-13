@@ -120,11 +120,14 @@ public class DemoDataService
         ("Veranstaltungen", "Lukas Becker", "Teilnahmegebühr Workshop", 12, 60)
     ];
 
-    private readonly AppDbContext _db;
+    private readonly DatabaseAdministration _database;
+    private readonly TenantRepository _repo;
+    private readonly GlobalRepository _globalRepo;
     private readonly CryptoService _crypto;
     private readonly MemberService _memberService;
     private readonly ReceiptService _receiptService;
     private readonly BookingNumberService _bookingNumberService;
+    private readonly IReferenceDataSeeder _referenceDataSeeder;
     private readonly IConfiguration _config;
     private readonly TimeProvider _time;
 
@@ -133,11 +136,15 @@ public class DemoDataService
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
-    public DemoDataService(AppDbContext db, CryptoService crypto, MemberService memberService,
-        ReceiptService receiptService, BookingNumberService bookingNumberService, IConfiguration config, TimeProvider time)
+    public DemoDataService(DatabaseAdministration database, TenantRepository repo, GlobalRepository globalRepo, CryptoService crypto, MemberService memberService,
+        ReceiptService receiptService, BookingNumberService bookingNumberService, IReferenceDataSeeder referenceDataSeeder,
+        IConfiguration config, TimeProvider time)
     {
         _bookingNumberService = bookingNumberService;
-        _db = db;
+        _referenceDataSeeder = referenceDataSeeder;
+        _database = database;
+        _repo = repo;
+        _globalRepo = globalRepo;
         _crypto = crypto;
         _memberService = memberService;
         _receiptService = receiptService;
@@ -145,7 +152,7 @@ public class DemoDataService
         _time = time;
     }
 
-    public async Task ResetAsync()
+    public async Task<bool> ResetAsync()
     {
         if (!DemoMode.IsResetEnabled(_config))
             throw new InvalidOperationException("The demo data can only be generated when the demo mode is explicitly enabled.");
@@ -153,12 +160,20 @@ public class DemoDataService
         await ResetLock.WaitAsync();
         try
         {
-            Log.Information("DemoDataService: Resetting demo data.");
-            await WipeDatabaseAsync();
-            WipeReceiptFiles();
-            _db.ChangeTracker.Clear();
+            int tenantCount = await _globalRepo.Query<TenantEntity>().CountAsync();
+            if (tenantCount > 1)
+            {
+                Log.Warning("DemoDataService: Reset skipped, the demo reset only runs with exactly one tenant but {TenantCount} exist. Nothing was deleted.", tenantCount);
+                return false;
+            }
 
-            DefaultDataSeeder.Seed(_db, AdminPassword);
+            Log.Information("DemoDataService: Resetting demo data.");
+            await _database.DeleteAllDataOfAllTenantsAsync();
+            WipeReceiptFiles();
+            _repo.ClearChangeTracker();
+
+            await DefaultDataSeeder.SeedAsync(_globalRepo, _repo, AdminPassword);
+            await _referenceDataSeeder.SeedAsync(_repo);
 
             Random random = new(42);
             DateTimeOffset now = _time.GetUtcNow();
@@ -174,8 +189,9 @@ public class DemoDataService
             await CreateCalendarEventsAsync(now, users[0]);
             await CreateAuditLogsAsync(random, now, users);
 
-            _db.ChangeTracker.Clear();
+            _repo.ClearChangeTracker();
             Log.Information("DemoDataService: Demo data created.");
+            return true;
         }
         finally
         {
@@ -183,40 +199,6 @@ public class DemoDataService
         }
     }
 
-    private async Task WipeDatabaseAsync()
-    {
-        List<string> tables = _db.Model.GetEntityTypes()
-            .Select(e => e.GetTableName())
-            .OfType<string>()
-            .Distinct()
-            .ToList();
-
-        if (_db.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
-        {
-            string list = string.Join(", ", tables.Select(t => $"\"{t}\""));
-#pragma warning disable EF1002 // identifiers cannot be SQL parameters, the names come from the EF model
-            await _db.Database.ExecuteSqlRawAsync($"TRUNCATE TABLE {list} RESTART IDENTITY CASCADE");
-#pragma warning restore EF1002
-        }
-        else
-        {
-            // Foreign keys are switched off per connection, so keep one connection open for all statements.
-            await _db.Database.OpenConnectionAsync();
-            try
-            {
-                await _db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");
-                foreach (string table in tables)
-#pragma warning disable EF1002 // identifiers cannot be SQL parameters, the names come from the EF model
-                    await _db.Database.ExecuteSqlRawAsync($"DELETE FROM \"{table}\"");
-#pragma warning restore EF1002
-                await _db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = ON");
-            }
-            finally
-            {
-                await _db.Database.CloseConnectionAsync();
-            }
-        }
-    }
 
     private void WipeReceiptFiles()
     {
@@ -232,7 +214,8 @@ public class DemoDataService
 
     private async Task<List<UserEntity>> CreateUsersAsync()
     {
-        UserEntity admin = await _db.Users.SingleAsync(u => u.Id == Guid.Parse(Program.AdminUserId));
+        UserEntity admin = await _repo.Query<UserEntity>().SingleAsync(u =>
+            u.Username == DefaultDataSeeder.AdminUsername && u.Role == UserRole.ADMIN);
         admin.Email = _crypto.Encrypt("admin@example.org");
 
         UserEntity user = new()
@@ -252,27 +235,28 @@ public class DemoDataService
             Role = UserRole.FINANCIAL_MANAGER
         };
 
-        await _db.Users.AddRangeAsync(user, finance);
-        await _db.SaveChangesAsync();
+        _repo.AddRange([user, finance]);
+        await _repo.SaveChangesAsync();
 
         return [admin, user, finance];
     }
 
     private async Task<List<ContributionPlanEntity>> CreatePlansAsync()
     {
-        ContributionPlanEntity defaultPlan = await _db.ContributionPlans.SingleAsync(p =>
-            p.Id == Guid.Parse(Program.ContributionPlanDefaultId));
+        ContributionPlanEntity defaultPlan = await _repo.Query<ContributionPlanEntity>().SingleAsync(p => p.IsDefault);
         ContributionPlanEntity monthly = new() { Name = "Monatsbeitrag", Amount = 2.5m, Interval = Interval.MONTHLY };
         ContributionPlanEntity reduced = new() { Name = "Ermäßigt", Amount = 8, Interval = Interval.YEARLY };
 
-        await _db.ContributionPlans.AddRangeAsync(monthly, reduced);
-        await _db.SaveChangesAsync();
+        _repo.AddRange([monthly, reduced]);
+        await _repo.SaveChangesAsync();
 
         return [defaultPlan, monthly, reduced];
     }
 
     private async Task CreateMembersAsync(Random random, DateTimeOffset now, List<ContributionPlanEntity> plans)
     {
+        Dictionary<string, Guid> categoryIds = await _repo.Query<MemberCategoryEntity>().ToDictionaryAsync(c => c.Category, c => c.Id);
+
         for (int i = 0; i < MemberCount; i++)
         {
             bool female = random.Next(2) == 0;
@@ -310,13 +294,13 @@ public class DemoDataService
                 CourseOfStudy = Courses[random.Next(Courses.Length)],
                 TaskWithinTheClub = board ? BoardTasks[i] : TaskWithinTheClub.MEMBER,
                 MembershipStatus = i % 13 == 7 ? MembershipStatus.SUPPORTING_MEMBER : MembershipStatus.MEMBER,
-                MemberCategoryId = Guid.Parse(board
-                    ? Program.MemberCategoriesBoardOfDirectors
+                MemberCategoryId = categoryIds[board
+                    ? MemberCategoryKeys.BoardOfDirectors
                     : alumni
-                        ? Program.MemberCategoriesAlumni
+                        ? MemberCategoryKeys.Alumni
                         : other
-                            ? Program.MemberCategoriesOther
-                            : Program.MemberCategoriesStudent),
+                            ? MemberCategoryKeys.Other
+                            : MemberCategoryKeys.Student],
                 IBAN = hasIban ? BuildIban(i) : string.Empty,
                 Bic = hasIban ? "COBADEFFXXX" : string.Empty,
                 SepaConsent = hasIban ? entry : null,
@@ -332,11 +316,11 @@ public class DemoDataService
 
     private async Task CreateContributionsAsync(Random random, DateTimeOffset now)
     {
-        List<MemberEntity> members = await _db.Members.Include(m => m.ContributionPlan)
+        List<MemberEntity> members = await _repo.Query<MemberEntity>().Include(m => m.ContributionPlan)
             .Where(m => m.ContributionPlan != null).ToListAsync();
         DateTime currentMonth = new(now.UtcDateTime.Year, now.UtcDateTime.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        _db.SuppressAutoTimestamps = true;
+        _database.SuppressAutoTimestamps = true;
         try
         {
             for (int monthsBack = 11; monthsBack >= 0; monthsBack--)
@@ -372,7 +356,7 @@ public class DemoDataService
                 if (contributions.Count == 0)
                     continue;
 
-                await _db.SepaExports.AddAsync(new SepaExportEntity
+                _repo.Add(new SepaExportEntity
                 {
                     Id = exportId,
                     Name = $"SEPA_Export_{due:yyyy-MM-dd}-03-00.xml",
@@ -380,14 +364,14 @@ public class DemoDataService
                     Count = contributions.Count,
                     CreatedAt = due
                 });
-                await _db.Contributions.AddRangeAsync(contributions);
+                _repo.AddRange(contributions);
             }
 
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
         }
         finally
         {
-            _db.SuppressAutoTimestamps = false;
+            _database.SuppressAutoTimestamps = false;
         }
     }
 
@@ -395,8 +379,8 @@ public class DemoDataService
     {
         List<ReceiptCategoryEntity> categories = ReceiptCategoryNames
             .Select(name => new ReceiptCategoryEntity { Name = name }).ToList();
-        await _db.ReceiptCategories.AddRangeAsync(categories);
-        await _db.SaveChangesAsync();
+        _repo.AddRange(categories);
+        await _repo.SaveChangesAsync();
 
         ReceiptPaymentMethod[] methods =
         [
@@ -404,7 +388,7 @@ public class DemoDataService
             ReceiptPaymentMethod.PAYPAL
         ];
 
-        _db.SuppressAutoTimestamps = true;
+        _database.SuppressAutoTimestamps = true;
         try
         {
             for (int i = 0; i < ReceiptCount; i++)
@@ -442,14 +426,14 @@ public class DemoDataService
                 receipt.Files.Add(file);
 
                 await File.WriteAllBytesAsync(_receiptService.GetFilePath(file), RenderReceiptPdf(receipt));
-                await _db.Receipts.AddAsync(receipt);
+                _repo.Add(receipt);
             }
 
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
         }
         finally
         {
-            _db.SuppressAutoTimestamps = false;
+            _database.SuppressAutoTimestamps = false;
         }
     }
 
@@ -457,10 +441,10 @@ public class DemoDataService
     {
         List<IncomeCategoryEntity> categories = IncomeCategoryNames
             .Select(name => new IncomeCategoryEntity { Name = name }).ToList();
-        await _db.IncomeCategories.AddRangeAsync(categories);
-        await _db.SaveChangesAsync();
+        _repo.AddRange(categories);
+        await _repo.SaveChangesAsync();
 
-        _db.SuppressAutoTimestamps = true;
+        _database.SuppressAutoTimestamps = true;
         try
         {
             for (int i = 0; i < IncomeCount; i++)
@@ -470,7 +454,7 @@ public class DemoDataService
                 DateTimeOffset date = now.AddDays(-random.Next(2, 365));
                 bool paid = random.NextDouble() < 0.7;
 
-                await _db.Incomes.AddAsync(new IncomeEntity
+                _repo.Add(new IncomeEntity
                 {
                     Id = Guid.NewGuid(),
                     CategoryId = categories.Single(c => c.Name == category).Id,
@@ -484,17 +468,17 @@ public class DemoDataService
                 });
             }
 
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
         }
         finally
         {
-            _db.SuppressAutoTimestamps = false;
+            _database.SuppressAutoTimestamps = false;
         }
     }
 
     private async Task CreateConfigurationAsync()
     {
-        await _db.CreditorConfigs.AddAsync(new CreditorConfigEntity
+        _repo.Add(new CreditorConfigEntity
         {
             Name = ClubName,
             Iban_Encrypted = _crypto.Encrypt(BuildIban(9999)),
@@ -506,20 +490,20 @@ public class DemoDataService
             CountryCode = "DE"
         });
 
-        await _db.WebPageConfigs.AddAsync(new WebPageConfigEntity
+        _repo.Add(new WebPageConfigEntity
         {
             PageName = ClubName,
             Logo = LoadLogo()
         });
 
-        await _db.LinkSettings.AddAsync(new LinkSettingsEntity
+        _repo.Add(new LinkSettingsEntity
         {
             Name = "Webseite",
             Link = "https://uni-verein.de",
             Icon = "Language"
         });
 
-        await _db.MailSettings.AddAsync(new MailSettingsEntity
+        _repo.Add(new MailSettingsEntity
         {
             SmtpServer = MailpitHost,
             Port = MailpitSmtpPort,
@@ -531,7 +515,7 @@ public class DemoDataService
             ImapServer = MailpitHost
         });
 
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
     }
 
     private async Task CreateCalendarEventsAsync(DateTimeOffset now, UserEntity owner)
@@ -548,7 +532,7 @@ public class DemoDataService
         {
             DateTimeOffset start = new DateTimeOffset(now.UtcDateTime.Date.AddDays(daysAhead).AddHours(hour),
                 TimeSpan.Zero);
-            await _db.CalendarEvents.AddAsync(new CalendarEventEntity
+            _repo.Add(new CalendarEventEntity
             {
                 Title = title,
                 StartAt = start,
@@ -561,7 +545,7 @@ public class DemoDataService
             });
         }
 
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
     }
 
     private async Task CreateAuditLogsAsync(Random random, DateTimeOffset now, List<UserEntity> users)
@@ -589,13 +573,13 @@ public class DemoDataService
             AddLog(admin, AuditLogActions.CREATE, nameof(UserEntity),
                 new { UserId = created.Id, created.Username, created.Role }, now.AddDays(-120));
 
-        ContributionPlanEntity[] plans = await _db.ContributionPlans
-            .Where(p => p.Id != Guid.Parse(Program.ContributionPlanDefaultId)).ToArrayAsync();
+        ContributionPlanEntity[] plans = await _repo.Query<ContributionPlanEntity>()
+            .Where(p => !p.IsDefault).ToArrayAsync();
         foreach (ContributionPlanEntity plan in plans)
             AddLog(admin, AuditLogActions.CREATE, nameof(ContributionPlanEntity),
                 new { ContributionPlanId = plan.Id, plan.Name, plan.Amount, plan.Interval }, now.AddDays(-110));
 
-        MailSettingsEntity mail = await _db.MailSettings.SingleAsync();
+        MailSettingsEntity mail = await _repo.Query<MailSettingsEntity>().SingleAsync();
         AddLog(admin, AuditLogActions.UPDATE, nameof(MailSettingsEntity),
             new
             {
@@ -609,7 +593,7 @@ public class DemoDataService
                 mail.FromName
             }, now.AddDays(-100));
 
-        List<MemberEntity> members = await _db.Members.Include(m => m.MemberCategory)
+        List<MemberEntity> members = await _repo.Query<MemberEntity>().Include(m => m.MemberCategory)
             .OrderBy(m => m.MemberNumber).ToListAsync();
         foreach (MemberEntity member in members)
         {
@@ -638,29 +622,29 @@ public class DemoDataService
             }, member.EntryDate);
         }
 
-        foreach (ReceiptEntity receipt in await _db.Receipts.ToListAsync())
+        foreach (ReceiptEntity receipt in await _repo.Query<ReceiptEntity>().ToListAsync())
             AddLog(users.Single(u => u.Id == receipt.UserId), AuditLogActions.CREATE, nameof(ReceiptEntity),
                 new { ReceiptId = receipt.Id, receipt.Amount, receipt.ReceiptDate }, receipt.CreatedAt);
 
-        foreach (IncomeEntity income in await _db.Incomes.ToListAsync())
+        foreach (IncomeEntity income in await _repo.Query<IncomeEntity>().ToListAsync())
             AddLog(random.Next(2) == 0 ? finance : admin, AuditLogActions.CREATE, nameof(IncomeEntity),
                 new { IncomeId = income.Id, income.CategoryId, income.Amount, Paid = income.Paid.HasValue },
                 income.CreatedAt);
 
-        foreach (CalendarEventEntity calendarEvent in await _db.CalendarEvents.ToListAsync())
+        foreach (CalendarEventEntity calendarEvent in await _repo.Query<CalendarEventEntity>().ToListAsync())
             AddLog(admin, AuditLogActions.CREATE, nameof(CalendarEventEntity),
                 new { CalendarEventId = calendarEvent.Id, calendarEvent.Title, calendarEvent.Visibility },
                 now.AddDays(-random.Next(1, 20)));
 
-        _db.SuppressAutoTimestamps = true;
+        _database.SuppressAutoTimestamps = true;
         try
         {
-            await _db.AuditLogs.AddRangeAsync(logs);
-            await _db.SaveChangesAsync();
+            _repo.AddRange(logs);
+            await _repo.SaveChangesAsync();
         }
         finally
         {
-            _db.SuppressAutoTimestamps = false;
+            _database.SuppressAutoTimestamps = false;
         }
     }
 

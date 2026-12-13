@@ -30,13 +30,13 @@ public class CalendarFeedController : ControllerBase
     private static readonly TimeSpan FeedPast = TimeSpan.FromDays(180);
     private static readonly TimeSpan FeedFuture = TimeSpan.FromDays(2 * 365);
 
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly TimeProvider _timeProvider;
     private readonly Guid _currentUserId;
 
-    public CalendarFeedController(AppDbContext db, TimeProvider timeProvider, IHttpContextAccessor http)
+    public CalendarFeedController(TenantRepository repo, TimeProvider timeProvider, IHttpContextAccessor http)
     {
-        _db = db;
+        _repo = repo;
         _timeProvider = timeProvider;
 
         string? userIdClaim = http.HttpContext?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
@@ -46,7 +46,7 @@ public class CalendarFeedController : ControllerBase
     [HttpGet("token")]
     public async Task<ActionResult<CalendarFeedStatusResult>> GetStatusAsync()
     {
-        CalendarFeedTokenEntity? token = await _db.CalendarFeedTokens
+        CalendarFeedTokenEntity? token = await _repo.Query<CalendarFeedTokenEntity>()
             .FirstOrDefaultAsync(t => t.UserId == _currentUserId && t.DeletedAt == null);
 
         return Ok(new CalendarFeedStatusResult
@@ -63,12 +63,12 @@ public class CalendarFeedController : ControllerBase
         await RevokeTokensAsync();
 
         string token = CalendarPublicService.NewFeedToken();
-        await _db.CalendarFeedTokens.AddAsync(new CalendarFeedTokenEntity
+        _repo.Add(new CalendarFeedTokenEntity
         {
             UserId = _currentUserId,
             TokenHash = CalendarPublicService.HashToken(token)
         });
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
 
         Log.Information($"CalendarFeedController: CreateTokenAsync -> New calendar feed token for user {_currentUserId}.");
         return Ok(new CalendarFeedTokenResult { Token = token, Path = $"/calendar/feed/{token}.ics" });
@@ -78,7 +78,7 @@ public class CalendarFeedController : ControllerBase
     public async Task<IActionResult> DeleteTokenAsync()
     {
         await RevokeTokensAsync();
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
 
         Log.Information($"CalendarFeedController: DeleteTokenAsync -> Calendar feed of user {_currentUserId} revoked.");
         return NoContent();
@@ -90,9 +90,9 @@ public class CalendarFeedController : ControllerBase
     public async Task<IActionResult> GetFeedAsync([FromRoute] string token)
     {
         string hash = CalendarPublicService.HashToken(token);
-        CalendarFeedTokenEntity? feedToken = await _db.CalendarFeedTokens
+        CalendarFeedTokenEntity? feedToken = await _repo.Query<CalendarFeedTokenEntity>()
             .FirstOrDefaultAsync(t => t.TokenHash == hash && t.DeletedAt == null);
-        UserEntity? user = feedToken == null ? null : await _db.Users.FindAsync(feedToken.UserId);
+        UserEntity? user = feedToken == null ? null : await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == feedToken.UserId);
 
         if (feedToken == null || user == null || user.DeletedAt != null)
         {
@@ -106,15 +106,15 @@ public class CalendarFeedController : ControllerBase
         DateTimeOffset to = now + FeedFuture;
 
         List<CalendarEventEntity> events = await CalendarService
-            .VisibleTo(_db.CalendarEvents, user.Id, user.Role == UserRole.ADMIN)
+            .VisibleTo(_repo.Query<CalendarEventEntity>(), user.Id, user.Role == UserRole.ADMIN)
             .Include(e => e.Category)
             .Where(e => e.StartAt < to && e.SeriesEndAt > from)
             .ToListAsync();
 
         feedToken.LastUsedAt = now;
-        await _db.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
 
-        string? baseUrl = await _db.WebPageConfigs.Select(c => c.PublicBaseUrl).FirstOrDefaultAsync();
+        string? baseUrl = await _repo.Query<WebPageConfigEntity>().Select(c => c.PublicBaseUrl).FirstOrDefaultAsync();
         string ics = CalendarIcsBuilder.Build("Uni-Verein", events, now,
             e => string.IsNullOrWhiteSpace(baseUrl) ? null : $"{baseUrl.TrimEnd('/')}/?page=calendar&event={e.Id}");
 
@@ -124,9 +124,9 @@ public class CalendarFeedController : ControllerBase
 
     private async Task RevokeTokensAsync()
     {
-        List<CalendarFeedTokenEntity> tokens = await _db.CalendarFeedTokens
+        List<CalendarFeedTokenEntity> tokens = await _repo.Query<CalendarFeedTokenEntity>()
             .Where(t => t.UserId == _currentUserId && t.DeletedAt == null)
             .ToListAsync();
-        _db.RemoveRange(tokens);
+        _repo.RemoveRange(tokens);
     }
 }

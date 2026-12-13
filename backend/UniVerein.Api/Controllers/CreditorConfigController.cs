@@ -21,13 +21,13 @@ namespace UniVerein.Api.Controllers;
 [Route("creditor-config")]
 public class CreditorConfigController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CryptoService _cryptoService;
     private readonly AuditService _auditService;
 
-    public CreditorConfigController(AppDbContext db, CryptoService cryptoService, AuditService auditService)
+    public CreditorConfigController(TenantRepository repo, CryptoService cryptoService, AuditService auditService)
     {
-        _db = db;
+        _repo = repo;
         _cryptoService = cryptoService;
         _auditService = auditService;
     }
@@ -35,7 +35,7 @@ public class CreditorConfigController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<CreditorConfigResult>> GetAsync()
     {
-        CreditorConfigEntity? creditorConfig = await _db.CreditorConfigs.FirstOrDefaultAsync(x => x.DeletedAt == null);
+        CreditorConfigEntity? creditorConfig = await _repo.Query<CreditorConfigEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
         if (creditorConfig == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Creditor config not found.",
@@ -61,7 +61,8 @@ public class CreditorConfigController : ControllerBase
     [HttpPut]
     public async Task<ActionResult<CreditorConfigResult>> UpdateAsync([FromBody] CreditorConfigRequest request)
     {
-        CreditorConfigEntity? creditorConfig = await _db.CreditorConfigs.FirstOrDefaultAsync();
+        CreditorConfigEntity? creditorConfig = await _repo.Query<CreditorConfigEntity>().FirstOrDefaultAsync();
+        bool isNew = creditorConfig == null;
         if (creditorConfig == null)
         {
             creditorConfig = new()
@@ -76,7 +77,7 @@ public class CreditorConfigController : ControllerBase
                 CountryCode = request.CountryCode,
                 TaxNumber = NormalizeTaxNumber(request.TaxNumber)
             };
-            await _db.CreditorConfigs.AddAsync(creditorConfig);
+            _repo.Add(creditorConfig);
         }
         else
         {
@@ -90,10 +91,22 @@ public class CreditorConfigController : ControllerBase
             creditorConfig.CountryCode = request.CountryCode;
             creditorConfig.TaxNumber = NormalizeTaxNumber(request.TaxNumber);
             creditorConfig.DeletedAt = null;
-            _db.CreditorConfigs.Update(creditorConfig);
+            _repo.Update(creditorConfig);
         }
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _repo.SaveChangesAsync();
+        }
+        catch (DbUpdateException) when (isNew)
+        {
+            _repo.ClearChangeTracker();
+            if (!await _repo.Query<CreditorConfigEntity>().AnyAsync())
+                throw;
+
+            return await UpdateAsync(request);
+        }
+
         await _auditService.LogAsync(AuditLogActions.UPDATE, nameof(CreditorConfigEntity), new
         {
             CreditorConfigId = creditorConfig.Id,
@@ -128,14 +141,14 @@ public class CreditorConfigController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteAsync([FromRoute] Guid id)
     {
-        CreditorConfigEntity? creditorConfig = await _db.CreditorConfigs.FindAsync(id);
+        CreditorConfigEntity? creditorConfig = await _repo.Query<CreditorConfigEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (creditorConfig == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Creditor config not found.",
                 moreInfo: $"Creditor config not found. Creditor config not configured."));
 
-        _db.Remove(creditorConfig);
-        await _db.SaveChangesAsync();
+        _repo.Remove(creditorConfig);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.SOFT_DELETE, nameof(CreditorConfigEntity),
             new { CreditorConfigId = id, creditorConfig.Name, creditorConfig.CreditorId });
         Log.Information("CreditorConfigController: DeleteAsync -> Creditor config {CreditorConfigId} deleted by {ActorId}.",

@@ -31,21 +31,23 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class MembersController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CryptoService _crypto;
     private readonly AuditService _auditService;
     private readonly MemberService _memberService;
     private readonly IHttpContextAccessor _http;
+    private readonly ReferenceDataService _referenceDataService;
     private readonly bool _isPrivileged;
 
-    public MembersController(AppDbContext db, CryptoService crypto, AuditService auditService,
-        MemberService memberService, IHttpContextAccessor http)
+    public MembersController(TenantRepository repo, CryptoService crypto, AuditService auditService,
+        MemberService memberService, IHttpContextAccessor http, ReferenceDataService referenceDataService)
     {
-        _db = db;
+        _repo = repo;
         _crypto = crypto;
         _auditService = auditService;
         _memberService = memberService;
         _http = http;
+        _referenceDataService = referenceDataService;
         _isPrivileged = IbanMasking.IsPrivileged(http.HttpContext?.User);
     }
 
@@ -61,14 +63,14 @@ public class MembersController : ControllerBase
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Offset and/or Limit must be greater than or equal to 1."));
 
         bool isAdmin = IsAdmin();
-        IQueryable<MemberEntity> query = _db.Members.Include(x => x.MemberCategory).AsQueryable();
+        IQueryable<MemberEntity> query = _repo.Query<MemberEntity>().Include(x => x.MemberCategory).AsQueryable();
         if (!isAdmin)
             query = query.Where(m => m.DeletedAt == null);
 
         if (isAdmin && memberQuery.Deleted == true)
             query = query.Where(m => m.DeletedAt != null);
 
-        if (memberQuery.MemberCategoryId != null && memberQuery.MemberCategoryId != Guid.Parse(Program.MemberCategoriesAll))
+        if (memberQuery.MemberCategoryId != null && !await _referenceDataService.IsAllCategoryAsync(memberQuery.MemberCategoryId.Value))
             query = query.Where(m => m.MemberCategoryId == memberQuery.MemberCategoryId);
 
         if (memberQuery.TaskWithinTheClub != null)
@@ -126,21 +128,21 @@ public class MembersController : ControllerBase
                 .Select(x => x.member)
                 .ToList();
             total = memberResults.Count;
+            memberResults = memberResults.Skip(memberQuery.Offset).Take(memberQuery.Limit).ToList();
         }
         else
         {
             memberResultQuery = memberResultQuery.OrderBy(x => x.MemberNumber);
             total = await memberResultQuery.CountAsync();
-            memberResults = await memberResultQuery.ToListAsync();
+            memberResults = await memberResultQuery.Skip(memberQuery.Offset).Take(memberQuery.Limit).ToListAsync();
         }
 
-        List<MemberResult> items = memberResults.Skip(memberQuery.Offset).Take(memberQuery.Limit).ToList();
         if (!_isPrivileged)
-            items.ForEach(x => x.IBAN = IbanMasking.Mask(x.IBAN));
+            memberResults.ForEach(x => x.IBAN = IbanMasking.Mask(x.IBAN));
 
         AllMemberResults result = new()
         {
-            Items = items,
+            Items = memberResults,
             Total = total
         };
 
@@ -150,9 +152,9 @@ public class MembersController : ControllerBase
     [HttpGet("count")]
     public async Task<ActionResult<MemberCountResult>> GetMemberCountAsync([FromQuery] Guid? memberCategoryId)
     {
-        IQueryable<MemberEntity> query = _db.Members.AsQueryable().Where(m => m.DeletedAt == null);
+        IQueryable<MemberEntity> query = _repo.Query<MemberEntity>().AsQueryable().Where(m => m.DeletedAt == null);
 
-        if (memberCategoryId != null && memberCategoryId != Guid.Parse(Program.MemberCategoriesAll))
+        if (memberCategoryId != null && !await _referenceDataService.IsAllCategoryAsync(memberCategoryId.Value))
             query = query.Where(m => m.MemberCategoryId == memberCategoryId);
 
         MemberCountResult result = new()
@@ -262,7 +264,7 @@ public class MembersController : ControllerBase
     {
         Log.Information($"MembersController: UpdateAsync -> Try to update member with ID: {id}");
 
-        MemberEntity? member = await _db.Members.FindAsync(id);
+        MemberEntity? member = await _repo.Query<MemberEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (member == null || (member.DeletedAt != null && !IsAdmin()))
         {
             Log.Warning($"MembersController: UpdateAsync -> Member with ID: {id} not found");
@@ -276,7 +278,7 @@ public class MembersController : ControllerBase
         string iban = _crypto.Hash(request.IBAN ?? "");
         string email = _crypto.Hash(request.Email ?? "");
         bool ibanGiven = !string.IsNullOrWhiteSpace(request.IBAN);
-        if (await _db.Members.AnyAsync(x =>
+        if (await _repo.Query<MemberEntity>().AnyAsync(x =>
                 x.Id != id && ((x.EmailHash == email) || (ibanGiven && x.IBAN_Hash == iban))))
         {
             Log.Warning(
@@ -289,7 +291,7 @@ public class MembersController : ControllerBase
         ContributionPlanEntity? contributionPlan = null;
         if (request.ContributionPlanId != null)
         {
-            contributionPlan = await _db.ContributionPlans.FindAsync(request.ContributionPlanId);
+            contributionPlan = await _repo.Query<ContributionPlanEntity>().FirstOrDefaultAsync(x => x.Id == request.ContributionPlanId);
             if (contributionPlan == null)
             {
                 Log.Warning(
@@ -303,7 +305,7 @@ public class MembersController : ControllerBase
         MemberCategoryEntity? memberCategory = null;
         if (request.MemberCategoryId != null)
         {
-            memberCategory = await _db.MemberCategories.FindAsync(request.MemberCategoryId);
+            memberCategory = await _repo.Query<MemberCategoryEntity>().FirstOrDefaultAsync(x => x.Id == request.MemberCategoryId);
             if (memberCategory == null)
             {
                 Log.Warning(
@@ -346,9 +348,9 @@ public class MembersController : ControllerBase
         };
 
         if (snapshot.MemberCategoryId != null)
-            snapshot.MemberCategory = await _db.MemberCategories.FindAsync(snapshot.MemberCategoryId);
+            snapshot.MemberCategory = await _repo.Query<MemberCategoryEntity>().FirstOrDefaultAsync(x => x.Id == snapshot.MemberCategoryId);
         if (snapshot.ContributionPlanId != null)
-            snapshot.ContributionPlan = await _db.ContributionPlans.FindAsync(snapshot.ContributionPlanId);
+            snapshot.ContributionPlan = await _repo.Query<ContributionPlanEntity>().FirstOrDefaultAsync(x => x.Id == snapshot.ContributionPlanId);
 
         if (request.Gender != null)
             member.Gender = (Gender)request.Gender;
@@ -416,8 +418,8 @@ public class MembersController : ControllerBase
             member.ContributionPlan = contributionPlan;
         }
 
-        _db.Update(member);
-        await _db.SaveChangesAsync();
+        _repo.Update(member);
+        await _repo.SaveChangesAsync();
 
         List<MemberAuditDeltaEntry> delta = MemberAuditDelta.Compare(snapshot, member, _crypto);
         if (delta.Count > 0)
@@ -469,7 +471,7 @@ public class MembersController : ControllerBase
     {
         Log.Information($"MembersController: RestoreAsync -> Try to restore member with ID: {id}");
 
-        MemberEntity? member = await _db.Members.FindAsync(id);
+        MemberEntity? member = await _repo.Query<MemberEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (member == null)
         {
             Log.Warning($"MembersController: RestoreAsync -> Member with ID: {id} not found.");
@@ -479,8 +481,8 @@ public class MembersController : ControllerBase
         }
 
         member.DeletedAt = null;
-        _db.Update(member);
-        await _db.SaveChangesAsync();
+        _repo.Update(member);
+        await _repo.SaveChangesAsync();
         await _auditService.LogAsync(AuditLogActions.RESTORE, nameof(MemberEntity),
             new { MemberId = id, member.MemberNumber });
 
@@ -492,22 +494,22 @@ public class MembersController : ControllerBase
     public async Task<IActionResult> DeleteAsync([FromRoute] Guid id)
     {
         bool isAdmin = IsAdmin();
-        MemberEntity? member = await _db.Members.FindAsync(id);
+        MemberEntity? member = await _repo.Query<MemberEntity>().FirstOrDefaultAsync(x => x.Id == id);
         if (member == null || (member.DeletedAt != null && !isAdmin))
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Member with ID not found.",
                 moreInfo: $"No member with the ID {id} could be found."));
 
-        _db.Remove(member);
+        _repo.Remove(member);
         if (isAdmin)
         {
-            await _db.ForceSaveChangesAsync();
+            await _repo.ForceSaveChangesAsync();
             await _auditService.LogAsync(AuditLogActions.DELETE, nameof(MemberEntity),
                 new { MemberId = id, member.MemberNumber });
         }
         else
         {
-            await _db.SaveChangesAsync();
+            await _repo.SaveChangesAsync();
             await _auditService.LogAsync(AuditLogActions.SOFT_DELETE, nameof(MemberEntity),
                 new { MemberId = id, member.MemberNumber });
         }

@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using UniVerein.DAL.Data;
+using System.Diagnostics;
 using UniVerein.Api.ApiRequests;
 using UniVerein.Api.Models;
 using UniVerein.Api.Services;
@@ -121,7 +122,7 @@ public class MailServiceTests : IntegrationTestBase
             await db.SaveChangesAsync();
 
             // Act
-            await new MailService(db, cryptoService, mockHubContext.Object, fakeClient).SendEmailsAsync(recipients,
+            await new MailService(new TenantRepository(db), cryptoService, mockHubContext.Object, fakeClient).SendEmailsAsync(recipients,
                 request, "123456789");
         });
 

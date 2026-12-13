@@ -3,6 +3,7 @@ using UniVerein.Api.Services;
 using UniVerein.Api.Services.Calendar;
 using UniVerein.Api.Services.LoginNotification;
 using UniVerein.Api.Security;
+using UniVerein.Api.Tenancy;
 using UniVerein.Api.Services.Firmware;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
@@ -60,7 +61,7 @@ public class UniVereinWebApplicationFactory : WebApplicationFactory<Startup>, IA
             services.RemoveAll<BackupService>();
             services.RemoveAll<MailService>();
             services.AddScoped<MailService, FakeMailService>();
-            services.AddScoped<BackupService, SqliteBackupService>();
+            services.AddScoped<BackupService>(sp => new SqliteBackupService(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<ReceiptService>()));
             services.AddSingleton<TimeProvider>(FakeTime);
             services.AddTransient<IStartupFilter, ReverseProxyPeerStartupFilter>();
 
@@ -107,29 +108,37 @@ public class UniVereinWebApplicationFactory : WebApplicationFactory<Startup>, IA
         scope.ServiceProvider.GetRequiredService<AccountLockoutTracker>().Clear();
         scope.ServiceProvider.GetRequiredService<LoginNotificationQueue>().Clear();
 
-        db.AuditLogs.RemoveRange(db.AuditLogs.IgnoreQueryFilters());
-        db.Notifications.RemoveRange(db.Notifications.IgnoreQueryFilters());
-        db.CalendarReminderLogs.RemoveRange(db.CalendarReminderLogs.IgnoreQueryFilters());
-        db.CalendarFeedTokens.RemoveRange(db.CalendarFeedTokens.IgnoreQueryFilters());
-        db.UserRecoveryCodes.RemoveRange(db.UserRecoveryCodes.IgnoreQueryFilters());
-        db.UserDevices.RemoveRange(db.UserDevices.IgnoreQueryFilters());
-        db.CalendarSettings.RemoveRange(db.CalendarSettings.IgnoreQueryFilters());
-        db.CalendarEventSubscriptions.RemoveRange(db.CalendarEventSubscriptions.IgnoreQueryFilters());
-        db.CalendarEventParticipants.RemoveRange(db.CalendarEventParticipants.IgnoreQueryFilters());
-        db.CalendarEvents.RemoveRange(db.CalendarEvents.IgnoreQueryFilters());
-        db.CalendarCategories.RemoveRange(db.CalendarCategories.IgnoreQueryFilters());
-        db.Contributions.RemoveRange(db.Contributions.IgnoreQueryFilters());
-        db.ContributionPlans.RemoveRange(db.ContributionPlans.IgnoreQueryFilters());
-        db.CreditorConfigs.RemoveRange(db.CreditorConfigs.IgnoreQueryFilters());
-        db.LinkSettings.RemoveRange(db.LinkSettings.IgnoreQueryFilters());
-        db.MailSettings.RemoveRange(db.MailSettings.IgnoreQueryFilters());
-        db.PendingSelfEnrollments.RemoveRange(db.PendingSelfEnrollments.IgnoreQueryFilters());
-        db.MemberCategories.RemoveRange(db.MemberCategories.IgnoreQueryFilters());
-        db.Members.RemoveRange(db.Members.IgnoreQueryFilters());
-        db.SepaExports.RemoveRange(db.SepaExports.IgnoreQueryFilters());
-        db.Users.RemoveRange(db.Users.IgnoreQueryFilters());
-        db.WebPageConfigs.RemoveRange(db.WebPageConfigs.IgnoreQueryFilters());
-        db.EnrollFormSettings.RemoveRange(db.EnrollFormSettings.IgnoreQueryFilters());
+        List<Guid> tenantIds = await db.Tenants.Select(t => t.Id).ToListAsync();
+        foreach (Guid tenantId in tenantIds)
+        {
+            using IServiceScope tenantScope = Services.GetRequiredService<IServiceScopeFactory>().CreateTenantScope(tenantId);
+            AppDbContext tenantDb = tenantScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            tenantDb.AuditLogs.RemoveRange(tenantDb.AuditLogs.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.Notifications.RemoveRange(tenantDb.Notifications.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.CalendarReminderLogs.RemoveRange(tenantDb.CalendarReminderLogs.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.CalendarFeedTokens.RemoveRange(tenantDb.CalendarFeedTokens.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.UserRecoveryCodes.RemoveRange(tenantDb.UserRecoveryCodes.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.UserDevices.RemoveRange(tenantDb.UserDevices.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.CalendarSettings.RemoveRange(tenantDb.CalendarSettings.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.CalendarEventSubscriptions.RemoveRange(tenantDb.CalendarEventSubscriptions.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.CalendarEventParticipants.RemoveRange(tenantDb.CalendarEventParticipants.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.CalendarEvents.RemoveRange(tenantDb.CalendarEvents.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.CalendarCategories.RemoveRange(tenantDb.CalendarCategories.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.Contributions.RemoveRange(tenantDb.Contributions.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.ContributionPlans.RemoveRange(tenantDb.ContributionPlans.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.CreditorConfigs.RemoveRange(tenantDb.CreditorConfigs.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.LinkSettings.RemoveRange(tenantDb.LinkSettings.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.MailSettings.RemoveRange(tenantDb.MailSettings.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.PendingSelfEnrollments.RemoveRange(tenantDb.PendingSelfEnrollments.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.MemberCategories.RemoveRange(tenantDb.MemberCategories.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.Members.RemoveRange(tenantDb.Members.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.SepaExports.RemoveRange(tenantDb.SepaExports.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.Users.RemoveRange(tenantDb.Users.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.WebPageConfigs.RemoveRange(tenantDb.WebPageConfigs.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.EnrollFormSettings.RemoveRange(tenantDb.EnrollFormSettings.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            await tenantDb.SaveChangesAsync();
+        }
+
         db.Tenants.RemoveRange(db.Tenants.Where(t => t.Id != TenantEntity.DefaultId));
         await db.SaveChangesAsync();
 
@@ -138,7 +147,7 @@ public class UniVereinWebApplicationFactory : WebApplicationFactory<Startup>, IA
 
     private static async Task SeedDatabaseAsync(AppDbContext db)
     {
-        DefaultDataSeeder.EnsureDefaultTenant(db);
+        await DefaultDataSeeder.EnsureDefaultTenantAsync(new GlobalRepository(db));
 
         if (!db.Users.Any())
         {
@@ -153,21 +162,36 @@ public class UniVereinWebApplicationFactory : WebApplicationFactory<Startup>, IA
                 BlockingLoginTimeout = null
             });
 
-            foreach ((string id, string name) category in Program.DefaultMemberCategories)
-            {
-                if (!db.MemberCategories.IgnoreQueryFilters().Any(x => x.Id == Guid.Parse(category.id)))
-                {
-                    db.MemberCategories.Add(new MemberCategoryEntity()
-                    {
-                        Id = Guid.Parse(category.id),
-                        Category = category.name,
-                        Name = category.name
-                    });
-                }
-            }
-
             await db.SaveChangesAsync();
         }
+
+        await EnsureMemberCategoriesAsync(db);
+    }
+
+    // The application finds the default categories by key. They must therefore exist (and be visible) in every test,
+    // with fixed ids so that tests can refer to them.
+    private static async Task EnsureMemberCategoriesAsync(AppDbContext db)
+    {
+        (string Id, string Key)[] categories =
+        [
+            (TestCategoryIds.Student, MemberCategoryKeys.Student),
+            (TestCategoryIds.Alumni, MemberCategoryKeys.Alumni),
+            (TestCategoryIds.Other, MemberCategoryKeys.Other),
+            (TestCategoryIds.All, MemberCategoryKeys.All),
+            (TestCategoryIds.BoardOfDirectors, MemberCategoryKeys.BoardOfDirectors)
+        ];
+
+        foreach ((string id, string key) in categories)
+        {
+            MemberCategoryEntity? existing = await db.MemberCategories.IgnoreQueryFilters(QueryFilter.SOFT_DELETE)
+                .FirstOrDefaultAsync(x => x.Id == Guid.Parse(id));
+            if (existing == null)
+                db.MemberCategories.Add(new MemberCategoryEntity { Id = Guid.Parse(id), Category = key, Name = key });
+            else if (existing.DeletedAt != null)
+                existing.DeletedAt = null;
+        }
+
+        await db.SaveChangesAsync();
     }
 
     protected override void Dispose(bool disposing)

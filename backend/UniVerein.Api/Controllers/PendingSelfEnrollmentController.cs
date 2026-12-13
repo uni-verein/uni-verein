@@ -28,15 +28,15 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class PendingSelfEnrollmentController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly TenantRepository _repo;
     private readonly CryptoService _crypto;
     private readonly PendingSelfEnrollmentService _pendingSelfEnrollmentService;
     private readonly bool _isPrivileged;
 
-    public PendingSelfEnrollmentController(AppDbContext db, CryptoService crypto,
+    public PendingSelfEnrollmentController(TenantRepository repo, CryptoService crypto,
         PendingSelfEnrollmentService pendingSelfEnrollmentService, IHttpContextAccessor http)
     {
-        _db = db;
+        _repo = repo;
         _crypto = crypto;
         _pendingSelfEnrollmentService = pendingSelfEnrollmentService;
         _isPrivileged = IbanMasking.IsPrivileged(http.HttpContext?.User);
@@ -49,7 +49,7 @@ public class PendingSelfEnrollmentController : ControllerBase
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "Offset and/or Limit must be greater than or equal to 1."));
 
-        IQueryable<PendingSelfEnrollmentEntity> pendingQuery = _db.PendingSelfEnrollments
+        IQueryable<PendingSelfEnrollmentEntity> pendingQuery = _repo.Query<PendingSelfEnrollmentEntity>()
             .Include(x => x.MemberCategory)
             .Where(x => x.Status == PendingSelfEnrollmentStatus.PENDING)
             .OrderBy(x => x.CreatedAt);
@@ -76,7 +76,7 @@ public class PendingSelfEnrollmentController : ControllerBase
             ConfirmedAt = x.ConfirmedAt
         }).ToList();
 
-        bool enabled = await _db.EnrollFormSettings.AnyAsync(x => x.SelfEnrollmentEnabled);
+        bool enabled = await _repo.Query<EnrollFormSettingsEntity>().AnyAsync(x => x.SelfEnrollmentEnabled);
 
         return Ok(new PendingSelfEnrollmentResults { Items = items, Total = total, SelfEnrollmentEnabled = enabled });
     }
