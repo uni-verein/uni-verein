@@ -8,12 +8,14 @@ using Microsoft.EntityFrameworkCore;
 using Serilog;
 using UniVerein.Api.ApiRequests;
 using UniVerein.Api.ApiResults;
+using UniVerein.Api.Editions;
 using UniVerein.Api.Exceptions;
 using UniVerein.Api.Extensions;
 using UniVerein.Api.Helper;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
 using UniVerein.DAL.Entities.Enums;
+using UniVerein.Api.Models.Enums;
 
 namespace UniVerein.Api.Controllers;
 
@@ -23,10 +25,12 @@ namespace UniVerein.Api.Controllers;
 public class EnrollFormSettingsController : ControllerBase
 {
     private readonly TenantRepository _repo;
+    private readonly IEditionInfo _edition;
 
-    public EnrollFormSettingsController(TenantRepository repo)
+    public EnrollFormSettingsController(TenantRepository repo, IEditionInfo edition)
     {
         _repo = repo;
+        _edition = edition;
     }
 
     [HttpGet]
@@ -75,7 +79,7 @@ public class EnrollFormSettingsController : ControllerBase
             legalText = string.Empty;
         string embedAllowedOrigins = string.Join('\n', origins);
 
-        string? publicBaseUrl = request.SelfEnrollmentEnabled ? $"{Request.Scheme}://{Request.Host}" : null;
+        string? publicBaseUrl = request.SelfEnrollmentEnabled ? ResolvePublicBaseUrl() : null;
 
         EnrollFormSettingsEntity? settings = await _repo.Query<EnrollFormSettingsEntity>().FirstOrDefaultAsync();
         bool isNew = settings == null;
@@ -109,6 +113,14 @@ public class EnrollFormSettingsController : ControllerBase
             settings.Id, HttpContext.GetActorId(), settings.SelfEnrollmentEnabled);
 
         return Ok(ToResult(settings));
+    }
+
+    private string ResolvePublicBaseUrl()
+    {
+        string? tenantHost = HttpContext.GetTenantResolution()?.Host;
+        return _edition.Edition == Edition.Managed && tenantHost != null
+            ? $"https://{tenantHost}"
+            : $"{Request.Scheme}://{Request.Host}";
     }
 
     private static void ApplyChanges(EnrollFormSettingsEntity settings, WebPageConfigEntity? webPageConfig,

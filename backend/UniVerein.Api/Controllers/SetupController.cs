@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 using UniVerein.Api.ApiRequests;
 using UniVerein.Api.ApiResults;
 using UniVerein.Api.Exceptions;
+using UniVerein.Api.Models.Enums;
+using UniVerein.Api.Security;
 using UniVerein.Api.Services;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
@@ -30,13 +32,13 @@ public class SetupController : ControllerBase
 {
     private readonly TenantRepository _repo;
     private readonly IConfiguration _configuration;
-    private readonly CryptoService _cryptoService;
+    private readonly UserAccountService _accounts;
 
-    public SetupController(TenantRepository repo, IConfiguration configuration, CryptoService cryptoService)
+    public SetupController(TenantRepository repo, IConfiguration configuration, UserAccountService accounts)
     {
         _repo = repo;
         _configuration = configuration;
-        _cryptoService = cryptoService;
+        _accounts = accounts;
     }
 
     [AllowAnonymous]
@@ -74,29 +76,26 @@ public class SetupController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Username) || request.Username.Length > 50)
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "Username length must be greater than 0 or less 51 characters."));
-        if (request.Password.Length < 10 || request.Password.Length > 50)
-            return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
-                moreInfo: "Password length must be greater than 9 or less 51 characters."));
+        if (!UniVereinPasswordValidator.IsValid(request.Password))
+            return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: UniVereinPasswordValidator.Message));
         if (request.Email.Length > 50 || !MailAddress.TryCreate(request.Email, out _))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "Email must be a valid address with less than 51 characters."));
 
-        UserEntity user = new()
-        {
-            Username = request.Username,
-            Email = _cryptoService.Encrypt(request.Email),
-            Role = UserRole.ADMIN,
-            PasswordHash = CryptoService.HashPassword(request.Password)
-        };
-
+        UserEntity? user;
         try
         {
             await using IDbContextTransaction transaction = await _repo.BeginTransactionAsync(IsolationLevel.Serializable);
             if (!await NeedsSetupAsync())
                 return AlreadySetUp();
 
-            _repo.Add(user);
-            await _repo.SaveChangesAsync();
+            (UserOperationResult created, user) = await _accounts.CreateAsync(request.Username, request.Email, request.Password, UserRole.ADMIN);
+            if (created.Error is UserOperationError.DuplicateUserName or UserOperationError.DuplicateEmail)
+                return AlreadySetUp();
+
+            if (!created.Succeeded)
+                return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: created.Message));
+
             await transaction.CommitAsync();
         }
         catch (DbUpdateException)
@@ -104,7 +103,7 @@ public class SetupController : ControllerBase
             return AlreadySetUp();
         }
 
-        Log.Information("SetupController: SetupAsync -> Initial admin user {UserId} created.", user.Id);
+        Log.Information("SetupController: SetupAsync -> Initial admin user {UserId} created.", user!.Id);
         return NoContent();
     }
 

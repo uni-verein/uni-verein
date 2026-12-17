@@ -8,6 +8,7 @@ using UniVerein.DAL.Entities.Enums;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using UniVerein.DAL.Identity;
 
 namespace UniVerein.DAL.Data;
 
@@ -24,12 +25,15 @@ internal class AppDbContext : DbContext
 
     public bool SuppressAutoTimestamps { get; set; }
 
+    public DateTimeOffset UtcNow => _timeProvider.GetUtcNow();
+
     public Guid CurrentTenantId => _tenantProvider?.TenantId ?? TenantEntity.DefaultId;
 
     internal DbSet<TenantEntity> Tenants => Set<TenantEntity>();
 
     internal DbSet<MemberEntity> Members => Set<MemberEntity>();
     internal DbSet<UserEntity> Users => Set<UserEntity>();
+    internal DbSet<UserClaimEntity> UserClaims => Set<UserClaimEntity>();
     internal DbSet<ContributionEntity> Contributions => Set<ContributionEntity>();
     internal DbSet<ContributionPlanEntity> ContributionPlans => Set<ContributionPlanEntity>();
     internal DbSet<MailSettingsEntity> MailSettings => Set<MailSettingsEntity>();
@@ -73,6 +77,8 @@ internal class AppDbContext : DbContext
 
         modelBuilder.Entity<UserEntity>()
             .HasQueryFilter(nameof(QueryFilter.SOFT_DELETE), x => x.DeletedAt == null);
+
+        ConfigureIdentity(modelBuilder);
 
 
         modelBuilder.Entity<ContributionPlanEntity>()
@@ -375,6 +381,7 @@ internal class AppDbContext : DbContext
         ConfigureTenant<ContributionEntity>(modelBuilder, tenantIndex: false);
         ConfigureTenant<ContributionPlanEntity>(modelBuilder);
         ConfigureTenant<CreditorConfigEntity>(modelBuilder);
+        ConfigureTenant<FirmwareVersionNotificationEntity>(modelBuilder);
         ConfigureTenant<IncomeCategoryEntity>(modelBuilder);
         ConfigureTenant<IncomeEntity>(modelBuilder, tenantIndex: false);
         ConfigureTenant<LinkSettingsEntity>(modelBuilder);
@@ -390,6 +397,7 @@ internal class AppDbContext : DbContext
         ConfigureTenant<SepaExportEntity>(modelBuilder);
         ConfigureTenant<UserDeviceEntity>(modelBuilder);
         ConfigureTenant<UserEntity>(modelBuilder);
+        ConfigureTenant<UserClaimEntity>(modelBuilder);
         ConfigureTenant<UserRecoveryCodeEntity>(modelBuilder);
         ConfigureTenant<UserSettingEntity>(modelBuilder);
         ConfigureTenant<WebPageConfigEntity>(modelBuilder);
@@ -437,7 +445,37 @@ internal class AppDbContext : DbContext
         }
     }
 
-    private static void ConfigureSingleton<T>(ModelBuilder modelBuilder, string indexName) where T : TenantScopedEntity
+    private static void ConfigureIdentity(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<UserEntity>(user =>
+        {
+            user.Property(x => x.ConcurrencyStamp).IsConcurrencyToken();
+            user.Ignore(x => x.EmailConfirmed);
+            user.Ignore(x => x.PhoneNumber);
+            user.Ignore(x => x.PhoneNumberConfirmed);
+            user.Ignore(x => x.TwoFactorEnabled);
+            user.Ignore(x => x.LockoutEnd);
+            user.Ignore(x => x.LockoutEnabled);
+            user.Ignore(x => x.AccessFailedCount);
+
+            user.HasIndex(x => new { x.TenantId, x.NormalizedUserName }, "IX_Users_tenant_id_normalized_user_name")
+                .IsUnique()
+                .HasFilter("deleted_at IS NULL");
+            user.HasIndex(x => new { x.TenantId, x.NormalizedEmail }, "IX_Users_tenant_id_normalized_email")
+                .IsUnique()
+                .HasFilter("deleted_at IS NULL");
+        });
+
+        modelBuilder.Entity<UserClaimEntity>(claim =>
+        {
+            claim.HasOne<UserEntity>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureSingleton<T>(ModelBuilder modelBuilder, string indexName) where T : class, ITenantEntity
     {
         modelBuilder.Entity<T>()
             .HasIndex(x => x.TenantId, indexName)
@@ -445,7 +483,7 @@ internal class AppDbContext : DbContext
             .HasFilter("deleted_at IS NULL");
     }
 
-    private void ConfigureTenant<T>(ModelBuilder modelBuilder, bool tenantIndex = true) where T : TenantScopedEntity
+    private void ConfigureTenant<T>(ModelBuilder modelBuilder, bool tenantIndex = true) where T : class, ITenantEntity
     {
         modelBuilder.Entity<T>().HasQueryFilter(nameof(QueryFilter.TENANT), x => x.TenantId == CurrentTenantId);
         if (tenantIndex)
@@ -462,7 +500,7 @@ internal class AppDbContext : DbContext
     {
         Guid tenantId = CurrentTenantId;
 
-        foreach (EntityEntry<TenantScopedEntity> entry in ChangeTracker.Entries<TenantScopedEntity>())
+        foreach (EntityEntry<ITenantEntity> entry in ChangeTracker.Entries<ITenantEntity>())
         {
             if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
                 continue;
@@ -476,7 +514,7 @@ internal class AppDbContext : DbContext
                 continue;
             }
 
-            PropertyEntry<TenantScopedEntity, Guid> tenantProperty = entry.Property(x => x.TenantId);
+            PropertyEntry<ITenantEntity, Guid> tenantProperty = entry.Property(x => x.TenantId);
             if (entry.State != EntityState.Added && tenantProperty.OriginalValue != tenantProperty.CurrentValue)
                 throw new TenantViolationException(
                     $"The tenant of an existing {entry.Metadata.ClrType.Name} must not be changed.");
@@ -491,11 +529,11 @@ internal class AppDbContext : DbContext
     {
         IEnumerable<EntityEntry> entries = ChangeTracker
             .Entries()
-            .Where(e => e.Entity is BaseEntity && (e.State == EntityState.Added || e.State == EntityState.Deleted));
+            .Where(e => e.Entity is ITrackedEntity && (e.State == EntityState.Added || e.State == EntityState.Deleted));
 
         foreach (EntityEntry? entityEntry in entries)
         {
-            BaseEntity entity = (BaseEntity)entityEntry.Entity;
+            ITrackedEntity entity = (ITrackedEntity)entityEntry.Entity;
 
             if (entityEntry.State == EntityState.Added)
             {
@@ -509,15 +547,34 @@ internal class AppDbContext : DbContext
         }
     }
 
+    private void StampIdentityDefaults()
+    {
+        foreach (EntityEntry<UserEntity> entry in ChangeTracker.Entries<UserEntity>()
+                     .Where(e => e.State is EntityState.Added or EntityState.Modified))
+        {
+            UserEntity user = entry.Entity;
+            if (string.IsNullOrEmpty(user.NormalizedUserName))
+                user.NormalizedUserName = UserNameNormalizer.Normalize(user.UserName);
+
+            if (string.IsNullOrEmpty(user.SecurityStamp))
+                user.SecurityStamp = Guid.NewGuid().ToString("N");
+
+            if (string.IsNullOrEmpty(user.ConcurrencyStamp) && entry.State == EntityState.Added)
+                user.ConcurrencyStamp = Guid.NewGuid().ToString("N");
+        }
+    }
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         StampTenant();
+        StampIdentityDefaults();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         StampTenant();
+        StampIdentityDefaults();
 
         if (!SuppressAutoTimestamps)
             StampTimestamps();
@@ -537,6 +594,7 @@ internal class AppDbContext : DbContext
     public async Task<int> ForceSaveChangesAsync()
     {
         StampTenant();
+        StampIdentityDefaults();
         int result = await base.SaveChangesAsync();
         ChangeTracker.Clear();
         return result;

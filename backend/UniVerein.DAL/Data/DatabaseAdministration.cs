@@ -37,6 +37,11 @@ public class DatabaseAdministration
         return _db.Database.MigrateAsync();
     }
 
+    public async Task<IReadOnlyList<string>> GetPendingMigrationsAsync()
+    {
+        return (await _db.Database.GetPendingMigrationsAsync()).ToList();
+    }
+
 #pragma warning disable RS0030
     public async Task DeleteAllDataOfAllTenantsAsync()
     {

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using UniVerein.Api.Services;
+using UniVerein.Api.Tenancy;
 using UniVerein.DAL.Entities;
 using Xunit;
 
@@ -57,6 +58,7 @@ public abstract class IntegrationTestBase : IClassFixture<UniVereinWebApplicatio
             Id = userId,
             Username = username,
             PasswordHash = CryptoService.HashPassword("Test1234!"),
+            SecurityStamp = JwtTestHelper.TestSecurityStamp,
             Role = role
         });
         await db.SaveChangesAsync();
@@ -108,12 +110,14 @@ public abstract class IntegrationTestBase : IClassFixture<UniVereinWebApplicatio
                 Id = actorId,
                 Username = Guid.NewGuid().ToString(),
                 PasswordHash = Guid.NewGuid().ToString(),
+                SecurityStamp = JwtTestHelper.TestSecurityStamp,
                 Role = role
             });
         }
         else
         {
             user.Role = role;
+            user.SecurityStamp = JwtTestHelper.TestSecurityStamp;
             user.DeletedAt = null;
         }
 
@@ -126,6 +130,23 @@ public abstract class IntegrationTestBase : IClassFixture<UniVereinWebApplicatio
         using IServiceScope scope = Factory.Services.CreateScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await action(db);
+    }
+
+    protected async Task<Guid> CreateTenantAsync()
+    {
+        Guid tenantId = Guid.NewGuid();
+        await WithDbContext(async db =>
+        {
+            db.Tenants.Add(new TenantEntity { Id = tenantId, Name = $"Tenant {tenantId}" });
+            await db.SaveChangesAsync();
+        });
+        return tenantId;
+    }
+
+    internal async Task WithTenantContext(Guid tenantId, Func<AppDbContext, Task> action)
+    {
+        using IServiceScope scope = Factory.Services.GetRequiredService<IServiceScopeFactory>().CreateTenantScope(tenantId);
+        await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
     protected T GetService<T>() where T : notnull

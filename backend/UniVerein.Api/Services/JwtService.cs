@@ -1,45 +1,42 @@
 using System;
-using System.Collections.Generic;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using UniVerein.Api.Security;
 using UniVerein.DAL.Entities;
-using Microsoft.Extensions.Configuration;
 
 namespace UniVerein.Api.Services;
 
 public class JwtService
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(8);
-    public const string SessionVersionClaim = "session_version";
-    public const string TenantClaim = "tenant_id";
 
     private readonly IConfiguration _config;
+    private readonly IKeyProvider _keys;
+    private readonly IUserClaimsPrincipalFactory<UserEntity> _claimsFactory;
 
-    public JwtService(IConfiguration config)
+    public JwtService(IConfiguration config, IKeyProvider keys, IUserClaimsPrincipalFactory<UserEntity> claimsFactory)
     {
         _config = config;
+        _keys = keys;
+        _claimsFactory = claimsFactory;
     }
 
-    public string CreateToken(UserEntity userEntity)
+    public async Task<string> CreateTokenAsync(UserEntity userEntity)
     {
-        SymmetricSecurityKey key = new(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
-        SigningCredentials creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+        SymmetricSecurityKey key = new(_keys.GetJwtSigningKey());
+        SigningCredentials creds = new(key, SecurityAlgorithms.HmacSha256);
+        ClaimsPrincipal principal = await _claimsFactory.CreateAsync(userEntity);
 
         JwtSecurityToken token = new(
             issuer: _config["Jwt:Issuer"],
             audience: _config["Jwt:Issuer"],
-            claims: new List<Claim>()
-            {
-                new Claim(ClaimTypes.NameIdentifier, userEntity.Id.ToString()),
-                new Claim(ClaimTypes.Name, userEntity.Username),
-                new Claim(ClaimTypes.Role, userEntity.Role.ToString()),
-                new Claim(SessionVersionClaim, userEntity.SessionVersion.ToString(), ClaimValueTypes.Integer32),
-                new Claim(TenantClaim, userEntity.TenantId.ToString())
-            },
+            claims: principal.Claims,
             expires: DateTime.UtcNow.Add(Lifetime),
             signingCredentials: creds
         );
@@ -47,9 +44,9 @@ public class JwtService
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    public string IssueSession(HttpContext context, UserEntity userEntity)
+    public async Task<string> IssueSessionAsync(HttpContext context, UserEntity userEntity)
     {
-        string token = CreateToken(userEntity);
+        string token = await CreateTokenAsync(userEntity);
         AuthCookie.Append(context, token, DateTimeOffset.UtcNow.Add(Lifetime));
         return token;
     }

@@ -34,6 +34,8 @@ import { useTranslation } from 'react-i18next';
 import { UUIDTypes } from 'uuid';
 import { Role } from '../types';
 import { DynamicIcon } from './MuiIcons';
+import { usePageConfig } from '../hooks/usePageConfig';
+import { CAPABILITY_BACKUP } from '../utils/capabilities';
 
 const selectedStyle = {
   borderRadius: 2,
@@ -149,6 +151,7 @@ export function SidebarContent({
   onSettingsClick: () => void;
 }) {
   const { t } = useTranslation();
+  const { config } = usePageConfig();
   const displayName = pageName !== '' ? pageName : t('pages.dashboard.clubManagement');
 
   const viewPage = (pageId: string) => {
@@ -382,38 +385,40 @@ export function SidebarContent({
               </Tooltip>
             </ListItem>
 
-            <ListItem key="backup" disablePadding sx={{ mb: 0.5 }}>
-              <Tooltip
-                title={collapsedView ? t('pages.dashboard.pageNames.backup') : ''}
-                placement="right"
-                arrow
-              >
-                <ListItemButton
-                  onClick={() => onPageChange('backup')}
-                  selected={page === 'backup'}
-                  sx={{
-                    justifyContent: collapsedView ? 'center' : 'flex-start',
-                    px: collapsedView ? 1 : 2,
-                    ...selectedStyle,
-                  }}
+            {config.capabilities.includes(CAPABILITY_BACKUP) && (
+              <ListItem key="backup" disablePadding sx={{ mb: 0.5 }}>
+                <Tooltip
+                  title={collapsedView ? t('pages.dashboard.pageNames.backup') : ''}
+                  placement="right"
+                  arrow
                 >
-                  <ListItemIcon
+                  <ListItemButton
+                    onClick={() => onPageChange('backup')}
+                    selected={page === 'backup'}
                     sx={{
-                      minWidth: collapsedView ? 'unset' : 40,
-                      justifyContent: 'center',
+                      justifyContent: collapsedView ? 'center' : 'flex-start',
+                      px: collapsedView ? 1 : 2,
+                      ...selectedStyle,
                     }}
                   >
-                    <SaveIcon />
-                  </ListItemIcon>
-                  {!collapsedView && (
-                    <ListItemText
-                      primary={t('pages.dashboard.pageNames.backup')}
-                      slotProps={{ primary: { sx: { fontSize: '0.9rem', fontWeight: 500 } } }}
-                    />
-                  )}
-                </ListItemButton>
-              </Tooltip>
-            </ListItem>
+                    <ListItemIcon
+                      sx={{
+                        minWidth: collapsedView ? 'unset' : 40,
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <SaveIcon />
+                    </ListItemIcon>
+                    {!collapsedView && (
+                      <ListItemText
+                        primary={t('pages.dashboard.pageNames.backup')}
+                        slotProps={{ primary: { sx: { fontSize: '0.9rem', fontWeight: 500 } } }}
+                      />
+                    )}
+                  </ListItemButton>
+                </Tooltip>
+              </ListItem>
+            )}
           </>
         )}
 

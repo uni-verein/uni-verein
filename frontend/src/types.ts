@@ -82,7 +82,7 @@ export interface WebPageConfigState {
 }
 
 export interface ConfigContextType {
-  config: { pageName: string; logo: string; demo: boolean };
+  config: { pageName: string; logo: string; demo: boolean; capabilities: string[] };
   loading: boolean;
   reloadConfig: () => Promise<void>;
   serverReachable: boolean;

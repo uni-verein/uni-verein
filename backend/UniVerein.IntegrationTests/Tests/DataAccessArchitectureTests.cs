@@ -15,6 +15,7 @@ namespace UniVerein.IntegrationTests.Tests;
 public class DataAccessArchitectureTests
 {
     private static readonly Assembly DalAssembly = typeof(AppDbContext).Assembly;
+    private static readonly Type[] TenantEntitiesWithoutTracking = [typeof(UserClaimEntity)];
 
     [Fact]
     public void AppDbContext_ExposesNoPublicDbSet()
@@ -32,18 +33,31 @@ public class DataAccessArchitectureTests
     public void EveryEntityIsEitherTenantScopedOrGlobal()
     {
         List<Type> entityTypes = DalAssembly.GetTypes()
-            .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(BaseEntity).IsAssignableFrom(t))
+            .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(ITrackedEntity).IsAssignableFrom(t))
             .ToList();
 
         entityTypes.ShouldNotBeEmpty();
 
         foreach (Type entityType in entityTypes)
         {
-            bool tenantScoped = typeof(TenantScopedEntity).IsAssignableFrom(entityType);
+            bool tenantScoped = typeof(ITenantEntity).IsAssignableFrom(entityType);
             bool global = typeof(IGlobalEntity).IsAssignableFrom(entityType);
 
             (tenantScoped ^ global).ShouldBeTrue($"{entityType.Name} must be either tenant scoped or marked as global.");
         }
+    }
+
+    [Fact]
+    public void OnlyTenantsAndFirmwareVersionsAreGlobal()
+    {
+        List<string> globalEntities = DalAssembly.GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IGlobalEntity).IsAssignableFrom(t))
+            .Select(t => t.Name)
+            .Order()
+            .ToList();
+
+        globalEntities.ShouldBe([nameof(FirmwareVersionEntity), nameof(TenantEntity)]);
+        typeof(ITenantEntity).IsAssignableFrom(typeof(FirmwareVersionNotificationEntity)).ShouldBeTrue();
     }
 
     [Fact]
@@ -58,8 +72,37 @@ public class DataAccessArchitectureTests
         dbSetEntities.ShouldNotBeEmpty();
 
         foreach (Type entityType in dbSetEntities)
-            (typeof(TenantScopedEntity).IsAssignableFrom(entityType) || typeof(IGlobalEntity).IsAssignableFrom(entityType))
+            (typeof(ITenantEntity).IsAssignableFrom(entityType) || typeof(IGlobalEntity).IsAssignableFrom(entityType))
                 .ShouldBeTrue($"{entityType.Name} cannot be reached through TenantRepository or GlobalRepository.");
+    }
+
+    [Fact]
+    public void EveryEntityWithATenantIdColumnImplementsITenantEntity()
+    {
+        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql("Host=localhost;Database=model-check")
+            .Options;
+        using AppDbContext db = new(options, TimeProvider.System);
+
+        List<string> withoutInterface = db.Model.GetEntityTypes()
+            .Where(e => e.FindProperty("TenantId") != null)
+            .Where(e => !typeof(ITenantEntity).IsAssignableFrom(e.ClrType))
+            .Select(e => e.ClrType.Name)
+            .ToList();
+
+        withoutInterface.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void EveryTenantEntityIsTracked()
+    {
+        List<Type> untracked = DalAssembly.GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(ITenantEntity).IsAssignableFrom(t))
+            .Where(t => !typeof(ITrackedEntity).IsAssignableFrom(t))
+            .Where(t => !TenantEntitiesWithoutTracking.Contains(t))
+            .ToList();
+
+        untracked.ShouldBeEmpty();
     }
 
     [Fact]

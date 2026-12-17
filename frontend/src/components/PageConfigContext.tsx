@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, ReactNode } from 'react';
 import { api } from '../api';
 import { PageConfigContext } from '../hooks/usePageConfig';
+import { DEFAULT_CAPABILITIES } from '../utils/capabilities';
 
 const RETRY_INTERVAL_MS = 15_000;
 
@@ -9,10 +10,12 @@ export const PageConfigProvider = ({ children }: { children: ReactNode }) => {
     pageName: string;
     logo: string;
     demo: boolean;
+    capabilities: string[];
   }>({
     pageName: '',
     logo: '',
     demo: false,
+    capabilities: DEFAULT_CAPABILITIES,
   });
   const [loading, setLoading] = useState(true);
   const [serverReachable, setServerReachable] = useState(true);
@@ -22,7 +25,7 @@ export const PageConfigProvider = ({ children }: { children: ReactNode }) => {
     try {
       const response = await api('/web-page-config');
       if (response) {
-        setConfig(response);
+        setConfig({ ...response, capabilities: response.capabilities ?? DEFAULT_CAPABILITIES });
       }
       setServerReachable(true);
     } catch (err) {

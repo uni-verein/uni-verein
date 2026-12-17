@@ -32,7 +32,7 @@ public class AcknowledgementService
 
     public async Task<AcknowledgementIssueResult> IssueAsync(IncomeSource source, Guid id)
     {
-        PaymentAcknowledgementEntity? existing = await FindAsync(source, id);
+        PaymentAcknowledgementEntity? existing = await FindExistingAsync(source, id);
         if (existing != null)
             return new AcknowledgementIssueResult { Outcome = AcknowledgementOutcome.EXISTING, Acknowledgement = existing };
 
@@ -67,7 +67,7 @@ public class AcknowledgementService
             catch (DbUpdateException) when (attempt < MaxNumberingAttempts)
             {
                 _repo.Detach(draft);
-                existing = await FindAsync(source, id);
+                existing = await FindExistingAsync(source, id);
                 if (existing != null)
                     return new AcknowledgementIssueResult { Outcome = AcknowledgementOutcome.EXISTING, Acknowledgement = existing };
             }
@@ -76,7 +76,7 @@ public class AcknowledgementService
         throw new InvalidOperationException("Could not assign an acknowledgement number.");
     }
 
-    private async Task<PaymentAcknowledgementEntity?> FindAsync(IncomeSource source, Guid id)
+    private async Task<PaymentAcknowledgementEntity?> FindExistingAsync(IncomeSource source, Guid id)
     {
         return source == IncomeSource.CONTRIBUTION
             ? await _repo.Query<PaymentAcknowledgementEntity>().FirstOrDefaultAsync(x => x.ContributionId == id)

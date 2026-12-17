@@ -8,6 +8,7 @@ using UniVerein.Api.ApiRequests;
 using UniVerein.Api.ApiResults;
 using UniVerein.Api.Models;
 using UniVerein.Api.Models.Mail;
+using UniVerein.Api.Tenancy;
 using UniVerein.Api.Exceptions;
 using UniVerein.Api.Helper;
 using UniVerein.Api.Interfaces;
@@ -24,7 +25,7 @@ using SmtpClient = MailKit.Net.Smtp.SmtpClient;
 
 namespace UniVerein.Api.Services;
 
-public class MailService
+public class MailService : ISystemMailSender
 {
     // MailKit waits two minutes by default, which is too long for an admin who just typed a wrong host.
     private const int ConnectionCheckTimeoutMs = 15_000;
@@ -33,14 +34,27 @@ public class MailService
     private readonly CryptoService _crypto;
     private readonly IHubContext<EmailProgressHub> _hubContext;
     private readonly IImapClientWrapper _imapClient;
+    private readonly HubConnectionTenants? _connectionTenants;
 
     public MailService(TenantRepository repo, CryptoService crypto, IHubContext<EmailProgressHub> hubContext,
-        IImapClientWrapper? imapClient = null)
+        IImapClientWrapper? imapClient = null, HubConnectionTenants? connectionTenants = null)
     {
+        _connectionTenants = connectionTenants;
         _repo = repo;
         _crypto = crypto;
         _hubContext = hubContext;
         _imapClient = imapClient ?? new ImapClientWrapper();
+    }
+
+    private async Task SendToClientAsync(string connectionId, string method, object? payload)
+    {
+        if (_connectionTenants != null && !_connectionTenants.IsAllowed(connectionId, _repo.CurrentTenantId))
+        {
+            Log.Warning("MailService: SendToClientAsync -> Connection belongs to another tenant, {Method} not sent.", method);
+            return;
+        }
+
+        await _hubContext.Clients.Client(connectionId).SendAsync(method, payload);
     }
 
     public async Task SendTestMailAsync(string email)
@@ -137,7 +151,7 @@ public class MailService
                 summary.Failed = failed;
             }
 
-            await _hubContext.Clients.Client(connectionId).SendAsync("ProgressUpdate", new
+            await SendToClientAsync(connectionId, "ProgressUpdate", new
             {
                 progress = (int)((double)currentProcessed / totalCount * 100),
                 processed = currentProcessed,
@@ -148,7 +162,7 @@ public class MailService
             });
         }
 
-        await _hubContext.Clients.Client(connectionId).SendAsync("SendComplete", summary);
+        await SendToClientAsync(connectionId, "SendComplete", summary);
     }
 
     public async Task<SendSummaryResult> SendEmailsAsync(List<Recipient> recipients, EmailRequest request,
@@ -194,7 +208,7 @@ public class MailService
         await CopyToSentFolderAsync(message, mailSettings);
 
         await Task.WhenAll(connectionTasks);
-        await _hubContext.Clients.Client(connectionId).SendAsync("SendComplete", summary);
+        await SendToClientAsync(connectionId, "SendComplete", summary);
         Log.Information("MailService: SendEmailsAsync -> Finished sending, total {Total}, successful {Successful}, failed {Failed}.",
             summary.Total, summary.Successful, summary.Failed);
         return summary;
@@ -281,7 +295,7 @@ public class MailService
                     summary.Failed = failed;
                 }
 
-                await _hubContext.Clients.Client(connectionId).SendAsync("ProgressUpdate", new
+                await SendToClientAsync(connectionId, "ProgressUpdate", new
                 {
                     progress = (int)((double)currentProcessed / totalCount * 100),
                     processed = currentProcessed,

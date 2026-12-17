@@ -111,7 +111,7 @@ public class FirmwareService
             return;
         }
 
-        List<Guid> alreadyNotifiedUserIds = await _globalRepo.Query<FirmwareVersionNotificationEntity>()
+        List<Guid> alreadyNotifiedUserIds = await _repo.Query<FirmwareVersionNotificationEntity>()
             .Where(n => n.FirmwareVersionId == firmwareVersion.Id)
             .Select(n => n.UserId)
             .ToListAsync(cancellationToken);
@@ -141,7 +141,7 @@ public class FirmwareService
             {
                 await _mailService.SendEmailsAsync([new Recipient() { Email = email }], request, "123456789");
 
-                _globalRepo.Add(new FirmwareVersionNotificationEntity()
+                _repo.Add(new FirmwareVersionNotificationEntity()
                 {
                     FirmwareVersionId = firmwareVersion.Id,
                     FirmwareVersion = firmwareVersion,

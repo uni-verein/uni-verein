@@ -19,16 +19,22 @@ public class CalendarMailQueue
     public const int MaxJobsPerActor = 30;
     public static readonly TimeSpan MailLimitWindow = TimeSpan.FromHours(1);
 
+    // Optional cap of user-caused jobs per tenant within MailLimitWindow, 0 keeps it off.
+    public const string TenantLimitConfigKey = "Calendar:Mail:MaxJobsPerTenantPerHour";
+
     private readonly Channel<CalendarMailJob> _channel = Channel.CreateBounded<CalendarMailJob>(
         new BoundedChannelOptions(MaxQueuedJobs) { FullMode = BoundedChannelFullMode.Wait });
 
     private readonly Dictionary<Guid, Queue<DateTimeOffset>> _actorJobs = new();
+    private readonly Dictionary<Guid, Queue<DateTimeOffset>> _tenantJobs = new();
+    private readonly int _maxJobsPerTenant;
     private readonly object _actorJobsLock = new();
     private readonly TimeProvider _timeProvider;
 
-    public CalendarMailQueue(TimeProvider timeProvider)
+    public CalendarMailQueue(TimeProvider timeProvider, int maxJobsPerTenant = 0)
     {
         _timeProvider = timeProvider;
+        _maxJobsPerTenant = maxJobsPerTenant;
     }
 
     // Returns false when the job was not queued because of a limit.
@@ -37,9 +43,10 @@ public class CalendarMailQueue
         if (job.UserIds.Count == 0)
             return false;
 
-        if (job.ActorUserId is Guid actorId && !TryReserveActorSlot(actorId))
+        if (job.ActorUserId is Guid actorId && !TryReserveSlots(actorId, job.TenantId))
         {
-            Log.Warning($"CalendarMailQueue: User {actorId} reached the limit of {MaxJobsPerActor} calendar mails per hour, mail dropped.");
+            Log.Warning("CalendarMailQueue: User {ActorId} or tenant {TenantId} reached the calendar mail limit per hour, mail dropped.",
+                actorId, job.TenantId);
             return false;
         }
 
@@ -60,7 +67,7 @@ public class CalendarMailQueue
         return _channel.Reader.TryRead(out job);
     }
 
-    private bool TryReserveActorSlot(Guid actorId)
+    private bool TryReserveSlots(Guid actorId, Guid tenantId)
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
         lock (_actorJobsLock)
@@ -68,21 +75,36 @@ public class CalendarMailQueue
             if (_actorJobs.Count > 100)
                 RemoveExpiredActors(now);
 
-            if (!_actorJobs.TryGetValue(actorId, out Queue<DateTimeOffset>? times))
-            {
-                times = new Queue<DateTimeOffset>();
-                _actorJobs[actorId] = times;
-            }
-
-            while (times.Count > 0 && now - times.Peek() >= MailLimitWindow)
-                times.Dequeue();
-
-            if (times.Count >= MaxJobsPerActor)
+            Queue<DateTimeOffset> actorTimes = GetWindow(_actorJobs, actorId, now);
+            if (actorTimes.Count >= MaxJobsPerActor)
                 return false;
 
-            times.Enqueue(now);
+            Queue<DateTimeOffset>? tenantTimes = null;
+            if (_maxJobsPerTenant > 0)
+            {
+                tenantTimes = GetWindow(_tenantJobs, tenantId, now);
+                if (tenantTimes.Count >= _maxJobsPerTenant)
+                    return false;
+            }
+
+            actorTimes.Enqueue(now);
+            tenantTimes?.Enqueue(now);
             return true;
         }
+    }
+
+    private static Queue<DateTimeOffset> GetWindow(Dictionary<Guid, Queue<DateTimeOffset>> jobs, Guid key, DateTimeOffset now)
+    {
+        if (!jobs.TryGetValue(key, out Queue<DateTimeOffset>? times))
+        {
+            times = new Queue<DateTimeOffset>();
+            jobs[key] = times;
+        }
+
+        while (times.Count > 0 && now - times.Peek() >= MailLimitWindow)
+            times.Dequeue();
+
+        return times;
     }
 
     private void RemoveExpiredActors(DateTimeOffset now)

@@ -17,17 +17,6 @@ public class ReferenceDataSeederTests : IntegrationTestBase
     {
     }
 
-    private async Task<Guid> CreateTenantAsync()
-    {
-        Guid tenantId = Guid.NewGuid();
-        await WithDbContext(async db =>
-        {
-            db.Tenants.Add(new TenantEntity { Id = tenantId, Name = $"Tenant {tenantId}" });
-            await db.SaveChangesAsync();
-        });
-        return tenantId;
-    }
-
     private async Task InTenantAsync(Guid tenantId, Func<AppDbContext, Task> action)
     {
         using IServiceScope scope = Factory.Services.GetRequiredService<IServiceScopeFactory>().CreateTenantScope(tenantId);

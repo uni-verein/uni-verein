@@ -5,6 +5,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using UniVerein.Api.Services;
+using UniVerein.Api.Storage;
+using Microsoft.Extensions.Configuration;
 using UniVerein.DAL.Entities.Enums;
 using UniVerein.IntegrationTests.Infrastructure;
 using Shouldly;
@@ -118,11 +120,11 @@ public class BackupControllerTests : IntegrationTestBase
     {
         HttpClient client = CreateClient(UserRole.ADMIN);
 
-        ReceiptService receiptService = GetService<ReceiptService>();
-        Directory.CreateDirectory(receiptService.StoragePath);
-        string testFilePath = Path.Combine(receiptService.StoragePath, $"{Guid.NewGuid()}.pdf");
-        await File.WriteAllTextAsync(testFilePath,
-            "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
+        IFileStorage storage = GetService<IFileStorage>();
+        string storageKey = $"{Guid.NewGuid()}.pdf";
+        await using (MemoryStream content = new(Encoding.UTF8.GetBytes(
+                         "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF")))
+            await storage.SaveByStorageKeyAsync(storageKey, content);
 
         try
         {
@@ -145,7 +147,7 @@ public class BackupControllerTests : IntegrationTestBase
         }
         finally
         {
-            File.Delete(testFilePath);
+            File.Delete(Path.Combine(GetService<IConfiguration>()["RECEIPT_STORAGE_PATH"]!, storageKey));
         }
     }
 

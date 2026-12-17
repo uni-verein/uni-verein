@@ -32,37 +32,37 @@ public class GlobalRepository
         _db.ChangeTracker.Clear();
     }
 
-    public IQueryable<T> Query<T>() where T : BaseEntity, IGlobalEntity
+    public IQueryable<T> Query<T>() where T : class, ITrackedEntity, IGlobalEntity
     {
         return _db.Set<T>();
     }
 
-    public Task<T?> GetByIdAsync<T>(Guid id, CancellationToken cancellationToken = default) where T : BaseEntity, IGlobalEntity
+    public Task<T?> GetByIdAsync<T>(Guid id, CancellationToken cancellationToken = default) where T : class, ITrackedEntity, IGlobalEntity
     {
         return Query<T>().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
-    public void Add<T>(T entity) where T : BaseEntity, IGlobalEntity
+    public void Add<T>(T entity) where T : class, ITrackedEntity, IGlobalEntity
     {
         _db.Set<T>().Add(entity);
     }
 
-    public void AddRange<T>(IEnumerable<T> entities) where T : BaseEntity, IGlobalEntity
+    public void AddRange<T>(IEnumerable<T> entities) where T : class, ITrackedEntity, IGlobalEntity
     {
         _db.Set<T>().AddRange(entities);
     }
 
-    public void Update<T>(T entity) where T : BaseEntity, IGlobalEntity
+    public void Update<T>(T entity) where T : class, ITrackedEntity, IGlobalEntity
     {
         _db.Set<T>().Update(entity);
     }
 
-    public void Remove<T>(T entity) where T : BaseEntity, IGlobalEntity
+    public void Remove<T>(T entity) where T : class, ITrackedEntity, IGlobalEntity
     {
         _db.Set<T>().Remove(entity);
     }
 
-    public void RemoveRange<T>(IEnumerable<T> entities) where T : BaseEntity, IGlobalEntity
+    public void RemoveRange<T>(IEnumerable<T> entities) where T : class, ITrackedEntity, IGlobalEntity
     {
         _db.Set<T>().RemoveRange(entities);
     }

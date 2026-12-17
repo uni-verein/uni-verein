@@ -3,13 +3,16 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using UniVerein.Api.Editions;
 using UniVerein.Api.Extensions;
 using UniVerein.Api.Models.Enums;
 using UniVerein.Api.Services;
+using UniVerein.Api.Services.Receipts;
 using UniVerein.DAL.Entities.Enums;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Net.Http.Headers;
 using Serilog;
 
@@ -18,7 +21,7 @@ namespace UniVerein.Api.Controllers;
 [ApiController]
 [Route("backup")]
 [EnableCors("AllowFrontend")]
-[DisabledInDemo]
+[RequiresFeature(Feature.Backup)]
 public class BackupController : ControllerBase
 {
     // Must match client_max_body_size for /api/backup/restore in nginx.conf.
@@ -26,11 +29,16 @@ public class BackupController : ControllerBase
 
     private readonly BackupService _backup;
     private readonly AuditService _auditService;
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ReceiptFileMaintenanceQueue _receiptMaintenance;
 
-    public BackupController(BackupService backup, AuditService auditService)
+    public BackupController(BackupService backup, AuditService auditService, IServiceScopeFactory scopeFactory,
+        ReceiptFileMaintenanceQueue receiptMaintenance)
     {
+        _receiptMaintenance = receiptMaintenance;
         _backup = backup;
         _auditService = auditService;
+        _scopeFactory = scopeFactory;
     }
 
     [Authorize(Roles = nameof(UserRole.ADMIN))]
@@ -63,7 +71,7 @@ public class BackupController : ControllerBase
             Response.ContentType = "application/sql";
             Response.Headers.ContentDisposition = sqlContentDisposition.ToString();
 
-            await _backup.WritePgDumpAsync(Response.Body);
+            await _backup.WriteSqlBackupAsync(Response.Body);
             Log.Information("BackupController: GetBackup -> SQL backup created in {ElapsedMs} ms.", stopwatch.ElapsedMilliseconds);
             return new EmptyResult();
         }
@@ -96,10 +104,17 @@ public class BackupController : ControllerBase
                 : await _backup.RestoreBackupAsync(file);
 
             if (restored)
+            {
+                await UserIdentityBackfillService.RunForAllTenantsAsync(_scopeFactory);
+                _receiptMaintenance.RequestRun();
                 Log.Information("BackupController: RestoreAsync -> Restore ({Type}) completed in {ElapsedMs} ms.",
                     isZip ? "full" : "sql", stopwatch.ElapsedMilliseconds);
+            }
             else
-                Log.Warning("BackupController: RestoreAsync -> Restore ({Type}) was not applied.", isZip ? "full" : "sql");
+            {
+                Log.Warning("BackupController: RestoreAsync -> Restore ({Type}) was not applied.",
+                    isZip ? "full" : "sql");
+            }
         }
         catch (Exception ex)
         {

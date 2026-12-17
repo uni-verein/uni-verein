@@ -108,6 +108,59 @@ test.describe('Backup page', () => {
       await expect(page.getByRole('button', { name: 'CSV Datei hochladen' })).toBeVisible();
     });
 
+    test.describe('Capabilities of the web page config', () => {
+      let createdWebPageConfig = false;
+
+      test.beforeEach(async () => {
+        createdWebPageConfig = await backend.ensureWebPageSettings('Vereinsverwaltung');
+      });
+      test.afterEach(async () => {
+        if (createdWebPageConfig) {
+          await backend.deleteWebPageSettings();
+        }
+      });
+
+      test('Show the backup entry when the server offers the backup capability', async ({
+        page,
+      }) => {
+        const capabilities: string[][] = [];
+        await page.route('**/api/web-page-config', async (route) => {
+          const response = await route.fetch();
+          const config = await response.json();
+          capabilities.push(config.capabilities);
+          await route.fulfill({ response, json: config });
+        });
+
+        await openDashboard(page, tc.get().token);
+        await page.setViewportSize({ width: 1280, height: 800 });
+
+        expect(capabilities[0]).toContain('backup');
+        await expect(page.getByRole('button', { name: 'Backup', exact: true })).toBeVisible();
+      });
+
+      test('Hide the backup entry and the page when the server does not offer the capability', async ({
+        page,
+      }) => {
+        await page.route('**/api/web-page-config', async (route) => {
+          const response = await route.fetch();
+          const config = await response.json();
+          await route.fulfill({
+            response,
+            json: {
+              ...config,
+              capabilities: config.capabilities.filter((c: string) => c !== 'backup'),
+            },
+          });
+        });
+
+        await openDashboard(page, tc.get().token);
+        await page.setViewportSize({ width: 1280, height: 800 });
+
+        await expect(page.getByRole('button', { name: 'Audit', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Backup', exact: true })).toHaveCount(0);
+      });
+    });
+
     test('Download system backup from backend', async ({ page }) => {
       await openDashboard(page, tc.get().token);
       await page.setViewportSize({ width: 1280, height: 800 });

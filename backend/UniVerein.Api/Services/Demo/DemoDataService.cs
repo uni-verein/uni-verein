@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using UniVerein.Api.Storage;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using QuestPDF.Fluent;
@@ -126,10 +128,12 @@ public class DemoDataService
     private readonly CryptoService _crypto;
     private readonly MemberService _memberService;
     private readonly ReceiptService _receiptService;
+    private readonly IFileStorage _fileStorage;
     private readonly BookingNumberService _bookingNumberService;
     private readonly IReferenceDataSeeder _referenceDataSeeder;
     private readonly IConfiguration _config;
     private readonly TimeProvider _time;
+    private readonly IPasswordHasher<UserEntity> _passwordHasher;
 
     static DemoDataService()
     {
@@ -137,9 +141,10 @@ public class DemoDataService
     }
 
     public DemoDataService(DatabaseAdministration database, TenantRepository repo, GlobalRepository globalRepo, CryptoService crypto, MemberService memberService,
-        ReceiptService receiptService, BookingNumberService bookingNumberService, IReferenceDataSeeder referenceDataSeeder,
-        IConfiguration config, TimeProvider time)
+        ReceiptService receiptService, IFileStorage fileStorage, BookingNumberService bookingNumberService, IReferenceDataSeeder referenceDataSeeder,
+        IConfiguration config, TimeProvider time, IPasswordHasher<UserEntity> passwordHasher)
     {
+        _passwordHasher = passwordHasher;
         _bookingNumberService = bookingNumberService;
         _referenceDataSeeder = referenceDataSeeder;
         _database = database;
@@ -148,6 +153,7 @@ public class DemoDataService
         _crypto = crypto;
         _memberService = memberService;
         _receiptService = receiptService;
+        _fileStorage = fileStorage;
         _config = config;
         _time = time;
     }
@@ -169,10 +175,10 @@ public class DemoDataService
 
             Log.Information("DemoDataService: Resetting demo data.");
             await _database.DeleteAllDataOfAllTenantsAsync();
-            WipeReceiptFiles();
+            await _fileStorage.ClearAsync();
             _repo.ClearChangeTracker();
 
-            await DefaultDataSeeder.SeedAsync(_globalRepo, _repo, AdminPassword);
+            await DefaultDataSeeder.SeedAsync(_globalRepo, _repo, _passwordHasher, AdminPassword);
             await _referenceDataSeeder.SeedAsync(_repo);
 
             Random random = new(42);
@@ -200,40 +206,31 @@ public class DemoDataService
     }
 
 
-    private void WipeReceiptFiles()
-    {
-        string path = _receiptService.StoragePath;
-        Directory.CreateDirectory(path);
-
-        // Clear the contents only, the directory itself may be a mount point.
-        foreach (string file in Directory.GetFiles(path, "*", SearchOption.AllDirectories))
-            File.Delete(file);
-        foreach (string directory in Directory.GetDirectories(path))
-            Directory.Delete(directory, recursive: true);
-    }
-
     private async Task<List<UserEntity>> CreateUsersAsync()
     {
         UserEntity admin = await _repo.Query<UserEntity>().SingleAsync(u =>
             u.Username == DefaultDataSeeder.AdminUsername && u.Role == UserRole.ADMIN);
         admin.Email = _crypto.Encrypt("admin@example.org");
+        admin.NormalizedEmail = _crypto.Hash("admin@example.org");
 
         UserEntity user = new()
         {
             Id = Guid.NewGuid(),
             Username = UserUsername,
             Email = _crypto.Encrypt("user@example.org"),
-            PasswordHash = CryptoService.HashPassword(UserPassword),
+            NormalizedEmail = _crypto.Hash("user@example.org"),
             Role = UserRole.USER
         };
+        user.PasswordHash = _passwordHasher.HashPassword(user, UserPassword);
         UserEntity finance = new()
         {
             Id = Guid.NewGuid(),
             Username = FinanceUsername,
             Email = _crypto.Encrypt("finance@example.org"),
-            PasswordHash = CryptoService.HashPassword(FinancePassword),
+            NormalizedEmail = _crypto.Hash("finance@example.org"),
             Role = UserRole.FINANCIAL_MANAGER
         };
+        finance.PasswordHash = _passwordHasher.HashPassword(finance, FinancePassword);
 
         _repo.AddRange([user, finance]);
         await _repo.SaveChangesAsync();
@@ -425,7 +422,7 @@ public class DemoDataService
                 };
                 receipt.Files.Add(file);
 
-                await File.WriteAllBytesAsync(_receiptService.GetFilePath(file), RenderReceiptPdf(receipt));
+                await _receiptService.StoreContentAsync(file, RenderReceiptPdf(receipt), date);
                 _repo.Add(receipt);
             }
 

@@ -92,9 +92,13 @@ test.describe('User management page', () => {
     await expect(page.getByRole('textbox', { name: 'Passwort' })).toBeVisible();
     await page.getByRole('textbox', { name: 'Passwort' }).fill(`playw`);
     await page.getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.getByText('Passwort muss mindestens 11')).toBeVisible();
-    await page.getByRole('textbox', { name: 'Passwort' }).fill(`playwright_user`);
-    await expect(page.getByText('Passwort muss mindestens 11')).not.toBeVisible();
+    await expect(page.getByText('Passwort muss mindestens 12')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Passwort' }).fill(`playwright_user_pw`);
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByText('Passwort muss Groß- und Kleinbuchstaben')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Passwort' }).fill(`Playwright-User-1!`);
+    await expect(page.getByText('Passwort muss mindestens 12')).not.toBeVisible();
+    await expect(page.getByText('Passwort muss Groß- und Kleinbuchstaben')).not.toBeVisible();
 
     await expect(page.getByRole('textbox', { name: 'E-Mail' })).toBeVisible();
     await page.getByRole('textbox', { name: 'E-Mail' }).fill(`test@mail.com`);
@@ -155,8 +159,8 @@ test.describe('User management page', () => {
     await page.getByRole('button', { name: 'Neuer Nutzer' }).click();
     await page.getByRole('textbox', { name: 'Username' }).fill(`playwright_admin`);
     await page.getByRole('textbox', { name: 'E-Mail' }).fill(`admin@test.com`);
-    await page.getByRole('textbox', { name: 'Passwort' }).fill(`playwright_admin`);
-    await expect(page.getByText('Passwort muss mindestens 11')).not.toBeVisible();
+    await page.getByRole('textbox', { name: 'Passwort' }).fill(`Playwright-Admin-1!`);
+    await expect(page.getByText('Passwort muss mindestens 12')).not.toBeVisible();
     await page.getByLabel('Neuer Nutzer').getByText('User', { exact: true }).click();
     await page.getByRole('option', { name: 'Admin' }).click();
     await page.getByRole('button', { name: 'Speichern' }).click();
@@ -203,7 +207,7 @@ test.describe('User management page', () => {
     await page.getByRole('button', { name: 'Neuer Nutzer' }).click();
     await page.getByRole('textbox', { name: 'Username' }).fill(user.username);
     await page.getByRole('textbox', { name: 'Passwort' }).fill(user.password);
-    await expect(page.getByText('Passwort muss mindestens 11')).not.toBeVisible();
+    await expect(page.getByText('Passwort muss mindestens 12')).not.toBeVisible();
     await page.getByLabel('Neuer Nutzer').getByText('User', { exact: true }).click();
     await page.getByRole('option', { name: 'Admin' }).click();
     await page.getByRole('button', { name: 'Speichern' }).click();

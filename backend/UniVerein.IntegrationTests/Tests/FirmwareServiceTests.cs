@@ -43,7 +43,7 @@ public class FirmwareServiceTests : IntegrationTestBase
 
         await WithDbContext(async db =>
         {
-            db.FirmwareVersionNotifications.RemoveRange(db.FirmwareVersionNotifications.AsQueryable());
+            await db.Database.ExecuteSqlRawAsync("DELETE FROM \"FirmwareVersionNotifications\"");
             db.FirmwareVersions.RemoveRange(db.FirmwareVersions.AsQueryable());
             await db.ForceSaveChangesAsync();
         });
@@ -71,7 +71,7 @@ public class FirmwareServiceTests : IntegrationTestBase
         _cts.Cancel();
         await WithDbContext(async db =>
         {
-            db.FirmwareVersionNotifications.RemoveRange(db.FirmwareVersionNotifications.AsQueryable());
+            await db.Database.ExecuteSqlRawAsync("DELETE FROM \"FirmwareVersionNotifications\"");
             db.FirmwareVersions.RemoveRange(db.FirmwareVersions.AsQueryable());
             await db.ForceSaveChangesAsync();
         });
@@ -442,6 +442,99 @@ public class FirmwareServiceTests : IntegrationTestBase
 
             notifiedUserIds.ShouldBe([adminWithEmailId]);
             notifiedUserIds.ShouldNotContain(seedAdminId);
+        });
+    }
+
+    [Fact]
+    public async Task CheckLatestFirmwareAsync_NotificationOfAnotherTenant_DoesNotCountAsNotified()
+    {
+        // Arrange
+        Guid otherTenantId = await CreateTenantAsync();
+        Guid seedAdminId = await SetSeedAdminEmailAsync();
+        (HttpClient httpClient, _) = BuildHttpClient(BuildRelease("2.0.0"));
+        IConfiguration configuration = BuildConfiguration("1.0.0");
+
+        Guid firmwareVersionId = Guid.NewGuid();
+        Guid otherAdminId = Guid.NewGuid();
+        Guid otherNotificationId = Guid.NewGuid();
+
+        await WithDbContext(async db =>
+        {
+            await db.FirmwareVersions.AddAsync(new FirmwareVersionEntity()
+            {
+                Id = firmwareVersionId,
+                Version = "2.0.0",
+                TagName = "2.0.0",
+                PublishedAt = DateTimeOffset.UtcNow
+            });
+            await db.MailSettings.AddAsync(new MailSettingsEntity()
+            {
+                SmtpServer = "localhost",
+                Port = 2522,
+                ImapServer = "localhost",
+                ImapPort = 2522,
+                Username = "test",
+                Password = _cryptoService.Encrypt("test"),
+                FromMail = "noreply@test.de",
+                EnableSsl = false
+            });
+            await db.SaveChangesAsync();
+        });
+
+        await WithTenantContext(otherTenantId, async db =>
+        {
+            UserEntity otherAdmin = new()
+            {
+                Id = otherAdminId,
+                Username = Guid.NewGuid().ToString(),
+                PasswordHash = Guid.NewGuid().ToString(),
+                Role = UserRole.ADMIN,
+                Email = _cryptoService.Encrypt("other-tenant-admin@test.de")
+            };
+            await db.Users.AddAsync(otherAdmin);
+            await db.SaveChangesAsync();
+
+            FirmwareVersionEntity firmwareVersion = await db.FirmwareVersions.SingleAsync(f => f.Id == firmwareVersionId);
+            await db.FirmwareVersionNotifications.AddAsync(new FirmwareVersionNotificationEntity()
+            {
+                Id = otherNotificationId,
+                FirmwareVersionId = firmwareVersionId,
+                FirmwareVersion = firmwareVersion,
+                UserId = otherAdminId,
+                User = otherAdmin
+            });
+            await db.SaveChangesAsync();
+        });
+
+        // Act
+        await WithDbContext(async db =>
+        {
+            await BuildService(httpClient, configuration, db).CheckLatestFirmwareAsync(CancellationToken.None);
+        });
+
+        // Assert
+        await WaitForConditionAsync(() => _receivedMails.Count >= 1, timeoutMs: 5000);
+        await Task.Delay(500);
+
+        _receivedMails.Count.ShouldBe(1);
+        _receivedMails[0].To.ToString().ShouldContain("seed-admin@test.de");
+
+        await WithDbContext(async db =>
+        {
+            List<FirmwareVersionNotificationEntity> notifications = await db.FirmwareVersionNotifications.ToListAsync();
+
+            notifications.Count.ShouldBe(1);
+            notifications[0].UserId.ShouldBe(seedAdminId);
+            notifications[0].TenantId.ShouldBe(TenantEntity.DefaultId);
+        });
+
+        await WithTenantContext(otherTenantId, async db =>
+        {
+            List<FirmwareVersionNotificationEntity> notifications = await db.FirmwareVersionNotifications.ToListAsync();
+
+            notifications.Count.ShouldBe(1);
+            notifications[0].Id.ShouldBe(otherNotificationId);
+            notifications[0].TenantId.ShouldBe(otherTenantId);
         });
     }
 

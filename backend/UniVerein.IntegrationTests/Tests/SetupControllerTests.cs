@@ -18,7 +18,8 @@ namespace UniVerein.IntegrationTests.Tests;
 public class SetupControllerTests : IntegrationTestBase
 {
     private const string SetupToken = "test-setup-token";
-    private const string ValidPassword = "ValidPassword1";
+    private const string TooLongPassword = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private const string ValidPassword = "Valid-Password-1";
     private const string ValidEmail = "owner@example.org";
 
     public SetupControllerTests(UniVereinWebApplicationFactory factory)
@@ -197,7 +198,9 @@ public class SetupControllerTests : IntegrationTestBase
 
     [Theory]
     [InlineData("Owner", ValidEmail, "short")]
-    [InlineData("Owner", ValidEmail, "ThisPasswordIsMuchTooLongBecauseItExceedsFiftyCharacters1")]
+    [InlineData("Owner", ValidEmail, TooLongPassword)]
+    [InlineData("Owner", ValidEmail, "NoSpecial1Chars")]
+    [InlineData("Owner", ValidEmail, "Short-Pw-1!")]
     [InlineData("ThisUsernameIsMuchTooLongBecauseItExceedsFiftyCharacters", ValidEmail, ValidPassword)]
     [InlineData(" ", ValidEmail, ValidPassword)]
     [InlineData("Owner", "not-an-email", ValidPassword)]

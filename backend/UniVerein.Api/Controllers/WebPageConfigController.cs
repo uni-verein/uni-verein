@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using UniVerein.Api.ApiRequests;
 using UniVerein.Api.ApiResults;
 using UniVerein.Api.Exceptions;
+using UniVerein.Api.Editions;
 using UniVerein.Api.Extensions;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
@@ -12,8 +13,8 @@ using UniVerein.DAL.Entities.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Serilog;
+using UniVerein.Api.Models.Enums;
 
 namespace UniVerein.Api.Controllers;
 
@@ -22,12 +23,14 @@ namespace UniVerein.Api.Controllers;
 public class WebPageConfigController : ControllerBase
 {
     private readonly TenantRepository _repo;
-    private readonly IConfiguration _configuration;
+    private readonly IEditionInfo _edition;
+    private readonly IFeatureGate _featureGate;
 
-    public WebPageConfigController(TenantRepository repo, IConfiguration configuration)
+    public WebPageConfigController(TenantRepository repo, IEditionInfo edition, IFeatureGate featureGate)
     {
         _repo = repo;
-        _configuration = configuration;
+        _edition = edition;
+        _featureGate = featureGate;
     }
 
     [AllowAnonymous]
@@ -45,7 +48,8 @@ public class WebPageConfigController : ControllerBase
             Id = webPageConfig.Id,
             PageName = webPageConfig.PageName,
             Logo = webPageConfig.Logo,
-            Demo = DemoMode.IsEnabled(_configuration)
+            Demo = _edition.Edition == Edition.Demo,
+            Capabilities = _featureGate.GetCapabilities()
         };
 
         return Ok(result);
@@ -94,7 +98,8 @@ public class WebPageConfigController : ControllerBase
             Id = webPageConfig.Id,
             PageName = webPageConfig.PageName,
             Logo = webPageConfig.Logo,
-            Demo = DemoMode.IsEnabled(_configuration)
+            Demo = _edition.Edition == Edition.Demo,
+            Capabilities = _featureGate.GetCapabilities()
         });
     }
 

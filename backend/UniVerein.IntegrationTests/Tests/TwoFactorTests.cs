@@ -6,6 +6,7 @@ using UniVerein.Api.ApiResults;
 using UniVerein.Api.Security;
 using UniVerein.Api.Services;
 using UniVerein.DAL.Entities;
+using UniVerein.DAL.Identity;
 using UniVerein.DAL.Entities.Enums;
 using UniVerein.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -493,7 +494,7 @@ public class TwoFactorTests : IntegrationTestBase
         bool[] results = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
         {
             using IServiceScope scope = Factory.Services.CreateScope();
-            return await scope.ServiceProvider.GetRequiredService<TwoFactorService>().TryConsumeRecoveryCodeAsync(_userId, recoveryCodes[0]);
+            return await scope.ServiceProvider.GetRequiredService<UserStore>().RedeemCodeAsync(new UserEntity { Id = _userId, PasswordHash = string.Empty }, recoveryCodes[0], default);
         }));
 
         // Assert
@@ -646,8 +647,66 @@ public class TwoFactorTests : IntegrationTestBase
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
+    [Fact]
+    public async Task Enable_WhenTheChangeCannotBeSaved_ReturnsBadRequestAndStaysDisabled()
+    {
+        // Arrange
+        (_client, _userId) = await CreateUserAndClientAsync(UserRole.USER, Username);
+        TwoFactorSetupApiResult setup = (await (await SetupAsync(_client)).Content.ReadFromJsonAsync<TwoFactorSetupApiResult>())!;
+        await GiveTheUserAnInvalidEmailAsync();
+
+        // Act
+        HttpResponseMessage response = await _client.PostAsJsonAsync("/users/account/2fa/enable",
+            new TwoFactorCodeRequest { Code = CodeAt(setup.Secret, 0) });
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await IsTwoFactorEnabledAsync(_userId)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Disable_WhenTheChangeCannotBeSaved_ReturnsBadRequestAndStaysEnabled()
+    {
+        // Arrange
+        (string secret, _) = await EnableTwoFactorAsync();
+        await GiveTheUserAnInvalidEmailAsync();
+
+        // Act
+        HttpResponseMessage response = await WithTimeOffsetAsync(30, () => _client!.PostAsJsonAsync("/users/account/2fa/disable",
+            new TwoFactorDisableRequest { Password = Password, Code = CodeAt(secret, 30) }));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await IsTwoFactorEnabledAsync(_userId)).ShouldBeTrue();
+        (await GetRecoveryCodesAsync()).ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public async Task Reset_WhenTheChangeCannotBeSaved_ReturnsBadRequestAndKeepsTwoFactor()
+    {
+        // Arrange
+        await EnableTwoFactorAsync();
+        await GiveTheUserAnInvalidEmailAsync();
+        HttpClient admin = CreateAdminClient();
+
+        // Act
+        HttpResponseMessage response = await admin.DeleteAsync($"/users/{_userId}/2fa");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await IsTwoFactorEnabledAsync(_userId)).ShouldBeTrue();
+        (await GetRecoveryCodesAsync()).ShouldNotBeEmpty();
+    }
+
     private HttpClient? _client;
     private Guid _userId;
+
+    private async Task GiveTheUserAnInvalidEmailAsync()
+    {
+        string tooLong = GetService<CryptoService>().Encrypt(new string('a', 60) + "@example.org");
+        await WithDbContext(async db => await db.Users.Where(x => x.Id == _userId)
+            .ExecuteUpdateAsync(x => x.SetProperty(u => u.Email, tooLong)));
+    }
 
     private async Task<(string Secret, List<string> RecoveryCodes)> EnableTwoFactorAsync()
     {

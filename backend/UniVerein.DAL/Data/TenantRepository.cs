@@ -45,7 +45,7 @@ public class TenantRepository
         return _db.AcquireMemberRegistryLockAsync();
     }
 
-    public void Detach<T>(T entity) where T : TenantScopedEntity
+    public void Detach<T>(T entity) where T : class, ITenantEntity, ITrackedEntity
     {
         _db.Entry(entity).State = EntityState.Detached;
     }
@@ -55,38 +55,38 @@ public class TenantRepository
         _db.ChangeTracker.Clear();
     }
 
-    public IQueryable<T> Query<T>() where T : TenantScopedEntity
+    public IQueryable<T> Query<T>() where T : class, ITenantEntity, ITrackedEntity
     {
         Guid tenantId = _db.CurrentTenantId;
         return _db.Set<T>().Where(x => x.TenantId == tenantId);
     }
 
-    public Task<T?> GetByIdAsync<T>(Guid id, CancellationToken cancellationToken = default) where T : TenantScopedEntity
+    public Task<T?> GetByIdAsync<T>(Guid id, CancellationToken cancellationToken = default) where T : class, ITenantEntity, ITrackedEntity
     {
         return Query<T>().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
-    public void Add<T>(T entity) where T : TenantScopedEntity
+    public void Add<T>(T entity) where T : class, ITenantEntity, ITrackedEntity
     {
         _db.Set<T>().Add(entity);
     }
 
-    public void AddRange<T>(IEnumerable<T> entities) where T : TenantScopedEntity
+    public void AddRange<T>(IEnumerable<T> entities) where T : class, ITenantEntity, ITrackedEntity
     {
         _db.Set<T>().AddRange(entities);
     }
 
-    public void Update<T>(T entity) where T : TenantScopedEntity
+    public void Update<T>(T entity) where T : class, ITenantEntity, ITrackedEntity
     {
         _db.Set<T>().Update(entity);
     }
 
-    public void Remove<T>(T entity) where T : TenantScopedEntity
+    public void Remove<T>(T entity) where T : class, ITenantEntity, ITrackedEntity
     {
         _db.Set<T>().Remove(entity);
     }
 
-    public void RemoveRange<T>(IEnumerable<T> entities) where T : TenantScopedEntity
+    public void RemoveRange<T>(IEnumerable<T> entities) where T : class, ITenantEntity, ITrackedEntity
     {
         _db.Set<T>().RemoveRange(entities);
     }

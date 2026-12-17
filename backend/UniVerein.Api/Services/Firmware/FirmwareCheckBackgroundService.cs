@@ -4,22 +4,29 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
+using UniVerein.Api.Editions;
 using UniVerein.Api.Tenancy;
+using UniVerein.Api.Models.Enums;
 
 namespace UniVerein.Api.Services.Firmware
 {
     public class FirmwareCheckBackgroundService : BackgroundService
     {
         private readonly IServiceScopeFactory _scopeFactory;
+        private readonly IFeatureGate _featureGate;
         private readonly TimeSpan _interval = TimeSpan.FromHours(1);
 
-        public FirmwareCheckBackgroundService(IServiceScopeFactory scopeFactory)
+        public FirmwareCheckBackgroundService(IServiceScopeFactory scopeFactory, IFeatureGate featureGate)
         {
             _scopeFactory = scopeFactory;
+            _featureGate = featureGate;
         }
 
         protected override async Task ExecuteAsync(CancellationToken cancellationToken)
         {
+            if (!_featureGate.IsAvailable(Feature.VersionCheck))
+                return;
+
             using PeriodicTimer timer = new(_interval);
 
             while (!cancellationToken.IsCancellationRequested && await timer.WaitForNextTickAsync(cancellationToken))
