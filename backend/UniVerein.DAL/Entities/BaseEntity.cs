@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace UniVerein.DAL.Entities;
 
-public abstract class BaseEntity
+public abstract class BaseEntity : ITrackedEntity
 {
     [Key]
     [Column("id")]

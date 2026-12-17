@@ -123,7 +123,7 @@ export class BackendClient {
   async createUser(role: Role, email?: string): Promise<TestUser> {
     const ctx = await this.ctx();
     const username = `playwright_${role.toLowerCase()}_${Date.now()}`;
-    const password = 'Test123456!';
+    const password = 'Test-123456-Ab!';
 
     const res = await ctx.post('/api/users', {
       data: { username, password, role, email },
@@ -336,9 +336,19 @@ export class BackendClient {
     await ctx.dispose();
   }
 
-  async updateWebPageSettings(): Promise<string> {
+  async ensureWebPageSettings(pageName: string): Promise<boolean> {
     const ctx = await this.ctx();
-    const pageName = 'Test web page';
+    const existing = await ctx.get('/api/web-page-config');
+    await ctx.dispose();
+    if (existing.ok()) {
+      return false;
+    }
+    await this.updateWebPageSettings(pageName);
+    return true;
+  }
+
+  async updateWebPageSettings(pageName = 'Test web page'): Promise<string> {
+    const ctx = await this.ctx();
     const res = await ctx.put('/api/web-page-config', {
       data: {
         pageName,

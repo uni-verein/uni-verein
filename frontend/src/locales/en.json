@@ -1200,8 +1200,9 @@
         "emailEmpty": "Email address must not be empty.",
         "emailTooLong": "Email address must not exceed 50 characters.",
         "emailInvalid": "Please enter a valid email address.",
-        "passwordTooShort": "Password must be at least 10 characters long.",
-        "passwordTooLong": "Password must not exceed 50 characters.",
+        "passwordTooShort": "Password must be at least 12 characters long.",
+        "passwordTooLong": "Password must not exceed 128 characters.",
+        "passwordComplexity": "Password must contain uppercase and lowercase letters, a digit and a special character.",
         "mismatch": "Passwords do not match."
       },
       "errors": {
@@ -1526,8 +1527,9 @@
         "usernameEmpty": "Username is required.",
         "usernameTooLong": "Username cannot exceed 50 characters.",
         "passwordEmpty": "Password must not be empty.",
-        "passwordTooShort": "Password must be at least 11 characters long.",
-        "passwordTooLong": "Password cannot not exceed 50 characters.",
+        "passwordTooShort": "Password must be at least 12 characters long.",
+        "passwordTooLong": "Password cannot exceed 128 characters.",
+        "passwordComplexity": "Password must contain uppercase and lowercase letters, a digit and a special character.",
         "emailTooLong": "Mail must not exceed 50 characters.",
         "currentPasswordEmpty": "Please enter your current password to change it.",
         "currentPasswordWrong": "The current password is incorrect or there were too many failed attempts."

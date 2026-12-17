@@ -5,6 +5,9 @@ using UniVerein.Api.Services.LoginNotification;
 using UniVerein.Api.Security;
 using UniVerein.Api.Tenancy;
 using UniVerein.Api.Services.Firmware;
+using UniVerein.Api.Services.Receipts;
+using UniVerein.Api.Backup;
+using UniVerein.Api.Persistence;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
 using UniVerein.DAL.Entities.Enums;
@@ -58,17 +61,20 @@ public class UniVereinWebApplicationFactory : WebApplicationFactory<Startup>, IA
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<AppDbContext>();
-            services.RemoveAll<BackupService>();
+            services.RemoveAll<IBackupProvider>();
+            services.RemoveAll<ITenantMigrationRunner>();
             services.RemoveAll<MailService>();
             services.AddScoped<MailService, FakeMailService>();
-            services.AddScoped<BackupService>(sp => new SqliteBackupService(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<ReceiptService>()));
+            services.AddScoped<IBackupProvider>(sp => new SqliteBackupProvider(sp.GetRequiredService<AppDbContext>()));
+            services.AddScoped<ITenantMigrationRunner, NoOpMigrationRunner>();
             services.AddSingleton<TimeProvider>(FakeTime);
             services.AddTransient<IStartupFilter, ReverseProxyPeerStartupFilter>();
 
             Type[] timerServices =
             [
                 typeof(ContributionBackgroundService), typeof(FirmwareCheckBackgroundService),
-                typeof(PendingSelfEnrollmentCleanupService), typeof(CalendarReminderBackgroundService)
+                typeof(PendingSelfEnrollmentCleanupService), typeof(CalendarReminderBackgroundService),
+                typeof(ReceiptFileMaintenanceService)
             ];
             foreach (ServiceDescriptor descriptor in services
                          .Where(d => d.ServiceType == typeof(IHostedService) &&
@@ -156,6 +162,7 @@ public class UniVereinWebApplicationFactory : WebApplicationFactory<Startup>, IA
                 Id = Guid.NewGuid(),
                 Username = "admin",
                 PasswordHash = CryptoService.HashPassword("Test1234!"),
+                SecurityStamp = JwtTestHelper.TestSecurityStamp,
                 Role = UserRole.ADMIN,
                 CreatedAt = DateTimeOffset.UtcNow,
                 FailedAttempts = 0,

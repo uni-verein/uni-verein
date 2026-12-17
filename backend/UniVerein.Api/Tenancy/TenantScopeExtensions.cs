@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Serilog.Context;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
 
@@ -17,20 +18,16 @@ public static class TenantScopeExtensions
         Func<IServiceProvider, Task> action,
         CancellationToken cancellationToken = default)
     {
-        List<Guid> tenantIds;
+        IReadOnlyList<Guid> tenantIds;
         using (IServiceScope scope = scopeFactory.CreateScope())
-        {
-            tenantIds = await scope.ServiceProvider.GetRequiredService<GlobalRepository>().Query<TenantEntity>()
-                .Where(t => t.DeletedAt == null)
-                .Select(t => t.Id)
-                .ToListAsync(cancellationToken);
-        }
+            tenantIds = await scope.ServiceProvider.GetRequiredService<ITenantEnumerator>().GetTenantIdsAsync(cancellationToken);
 
         foreach (Guid tenantId in tenantIds)
         {
             using IServiceScope scope = scopeFactory.CreateScope();
             scope.ServiceProvider.GetRequiredService<TenantContext>().TenantId = tenantId;
-            await action(scope.ServiceProvider);
+            using (LogContext.PushProperty("TenantId", tenantId))
+                await action(scope.ServiceProvider);
         }
     }
 

@@ -205,7 +205,7 @@ public class ReceiptsController : ControllerBase
     }
 
     [HttpGet("{id}/files/{fileId}")]
-    public async Task<ActionResult<byte[]>> GetFileAsync([FromRoute] Guid id, [FromRoute] Guid fileId)
+    public async Task<IActionResult> GetFileAsync([FromRoute] Guid id, [FromRoute] Guid fileId)
     {
         ReceiptEntity? receipt = await _repo.Query<ReceiptEntity>().FirstOrDefaultAsync(r => r.Id == id);
         if (receipt == null)
@@ -225,13 +225,12 @@ public class ReceiptsController : ControllerBase
                 errorMessage: "Receipt file not found.",
                 moreInfo: $"No file with the ID {fileId} could be found."));
 
-        string path = _receiptService.GetFilePath(receiptFile);
-        if (!System.IO.File.Exists(path))
+        Stream? content = await _receiptService.OpenFileAsync(receiptFile);
+        if (content == null)
             return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
                 errorMessage: "Receipt file not found on disk.",
                 moreInfo: $"File for ID {fileId} could not be found on disk."));
 
-        byte[] bytes = await System.IO.File.ReadAllBytesAsync(path);
         Log.Information("ReceiptsController: GetFileAsync -> File {FileId} of receipt {ReceiptId} downloaded by {ActorId}.",
             fileId, id, _currentUserId);
 
@@ -239,7 +238,7 @@ public class ReceiptsController : ControllerBase
         string extension = ReceiptService.GetExtensionFromContentType(receiptFile.ContentType);
         Response.Headers.ContentDisposition = $"attachment; filename=\"{receiptFile.Id}.{extension}\"";
 
-        return File(bytes, receiptFile.ContentType);
+        return File(content, receiptFile.ContentType);
     }
 
     [HttpPost]
@@ -514,7 +513,7 @@ public class ReceiptsController : ControllerBase
 
         if (hardDelete)
         {
-            _receiptService.DeleteFiles(receipt.Files);
+            await _receiptService.DeleteFilesAsync(receipt.Files);
             await _repo.ForceSaveChangesAsync();
         }
         else

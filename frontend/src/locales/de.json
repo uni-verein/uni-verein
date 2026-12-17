@@ -1200,8 +1200,9 @@
         "emailEmpty": "Die E-Mail-Adresse darf nicht leer sein.",
         "emailTooLong": "Die E-Mail-Adresse darf höchstens 50 Zeichen lang sein.",
         "emailInvalid": "Bitte gib eine gültige E-Mail-Adresse ein.",
-        "passwordTooShort": "Das Passwort muss mindestens 10 Zeichen lang sein.",
-        "passwordTooLong": "Das Passwort darf höchstens 50 Zeichen lang sein.",
+        "passwordTooShort": "Das Passwort muss mindestens 12 Zeichen lang sein.",
+        "passwordTooLong": "Das Passwort darf höchstens 128 Zeichen lang sein.",
+        "passwordComplexity": "Das Passwort muss Groß- und Kleinbuchstaben, eine Ziffer und ein Sonderzeichen enthalten.",
         "mismatch": "Die Passwörter stimmen nicht überein."
       },
       "errors": {
@@ -1526,8 +1527,9 @@
         "usernameEmpty": "Nutzername darf nicht leer sein.",
         "usernameTooLong": "Nutzername darf maximal 50 Zeichen lang sein.",
         "passwordEmpty": "Passwort darf nicht leer sein.",
-        "passwordTooShort": "Passwort muss mindestens 11 Zeichen lang sein.",
-        "passwordTooLong": "Passwort darf maximal 50 Zeichen lang sein.",
+        "passwordTooShort": "Passwort muss mindestens 12 Zeichen lang sein.",
+        "passwordTooLong": "Passwort darf maximal 128 Zeichen lang sein.",
+        "passwordComplexity": "Passwort muss Groß- und Kleinbuchstaben, eine Ziffer und ein Sonderzeichen enthalten.",
         "emailTooLong": "E-Mail darf maximal 50 Zeichen lang sein.",
         "currentPasswordEmpty": "Bitte gib dein aktuelles Passwort ein, um das Passwort zu ändern.",
         "currentPasswordWrong": "Das aktuelle Passwort ist falsch oder es gab zu viele Fehlversuche."

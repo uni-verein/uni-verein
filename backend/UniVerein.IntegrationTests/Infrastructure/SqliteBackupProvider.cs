@@ -1,24 +1,22 @@
 using System.Text;
-using UniVerein.Api.Services;
+using UniVerein.Api.Backup;
+using UniVerein.Api.Persistence;
 using UniVerein.DAL.Data;
-using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using UniVerein.DAL.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace UniVerein.IntegrationTests.Infrastructure;
 
-public class SqliteBackupService : BackupService
+public class SqliteBackupProvider : IBackupProvider
 {
     private readonly AppDbContext _db;
 
-    internal SqliteBackupService(AppDbContext db, IConfiguration config, ReceiptService receiptService)
-        : base(config, new DatabaseAdministration(db), receiptService)
+    internal SqliteBackupProvider(AppDbContext db)
     {
         _db = db;
     }
 
-    public override async Task WritePgDumpAsync(Stream output)
+    public async Task WriteDatabaseDumpAsync(Stream output, CancellationToken cancellationToken = default)
     {
         StringBuilder sb = new StringBuilder();
 
@@ -27,7 +25,7 @@ public class SqliteBackupService : BackupService
 
         try
         {
-            List<MemberEntity> members = await _db.Members.IgnoreQueryFilters().ToListAsync();
+            List<MemberEntity> members = await _db.Members.IgnoreQueryFilters().ToListAsync(cancellationToken);
 
             foreach (MemberEntity? m in members)
             {
@@ -60,12 +58,12 @@ public class SqliteBackupService : BackupService
         }
     }
 
-    public override async Task<bool> RestoreBackupAsync(IFormFile file)
+    public async Task RestoreDatabaseAsync(Stream sql, CancellationToken cancellationToken = default)
     {
-        using StreamReader reader = new StreamReader(file.OpenReadStream());
-        string sqlContent = await reader.ReadToEndAsync();
+        using StreamReader reader = new StreamReader(sql);
+        string sqlContent = await reader.ReadToEndAsync(cancellationToken);
 
-        await _db.Database.ExecuteSqlRawAsync("DELETE FROM Members;");
+        await _db.Database.ExecuteSqlRawAsync("DELETE FROM Members;", cancellationToken);
 
         IEnumerable<string> statements = sqlContent
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -73,10 +71,8 @@ public class SqliteBackupService : BackupService
 
         foreach (string statement in statements)
         {
-            await _db.Database.ExecuteSqlRawAsync(statement.TrimEnd(';'));
+            await _db.Database.ExecuteSqlRawAsync(statement.TrimEnd(';'), cancellationToken);
         }
-
-        return true;
     }
 
     private static string Str(string? value) =>

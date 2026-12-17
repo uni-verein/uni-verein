@@ -64,18 +64,6 @@ public class SingletonTenantIndexTests : IntegrationTestBase
         await db.SaveChangesAsync();
     }
 
-    private async Task<Guid> CreateTenantAsync()
-    {
-        Guid tenantId = Guid.NewGuid();
-        await WithDbContext(async db =>
-        {
-            db.Tenants.Add(new TenantEntity { Id = tenantId, Name = $"Tenant {tenantId}" });
-            await db.SaveChangesAsync();
-        });
-
-        return tenantId;
-    }
-
     [Theory]
     [MemberData(nameof(SingletonTables))]
     public async Task SecondActiveRowOfTheSameTenant_IsRejectedByTheDatabase(string entity)
@@ -127,8 +115,8 @@ public class SingletonTenantIndexTests : IntegrationTestBase
         AppDbContext db = GetService<AppDbContext>();
 
         List<string> withoutLeadingIndex = db.Model.GetEntityTypes()
-            .Where(e => typeof(TenantScopedEntity).IsAssignableFrom(e.ClrType))
-            .Where(e => e.GetIndexes().All(i => i.Properties[0].Name != nameof(TenantScopedEntity.TenantId)))
+            .Where(e => typeof(ITenantEntity).IsAssignableFrom(e.ClrType))
+            .Where(e => e.GetIndexes().All(i => i.Properties[0].Name != nameof(ITenantEntity.TenantId)))
             .Select(e => e.ClrType.Name)
             .ToList();
 

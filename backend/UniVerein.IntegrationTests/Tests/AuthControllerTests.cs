@@ -36,6 +36,24 @@ public class AuthControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Login_WithPasswordLongerThanThePolicyAllows_ReturnsBadRequest()
+    {
+        // Arrange
+        HttpClient client = CreateClient();
+        LoginRequest request = new()
+        {
+            Username = "test",
+            Password = new string('a', UniVerein.Api.Security.UniVereinPasswordValidator.MaxLength + 1)
+        };
+
+        // Act
+        HttpResponseMessage response = await client.PostAsJsonAsync("/auth/login", request);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Login_LockUser_AfrerTreeFaildAttemps_ReturnsBadRequest()
     {
         // Arrange
@@ -149,6 +167,22 @@ public class AuthControllerTests : IntegrationTestBase
 
         // Act
         HttpResponseMessage response = await LoginAsync(client, "does-not-exist", "wrong", "203.0.113.50");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Login_OtherSpellingOfTheUserName_DoesNotEvadeLockout()
+    {
+        // Arrange
+        HttpClient client = CreateClient();
+        string[] spellings = ["admin", "Admin", "aDmin"];
+        for (int i = 0; i < 3; i++)
+            await LoginAsync(client, spellings[i], "wrong-" + i, "203.0.113.50");
+
+        // Act
+        HttpResponseMessage response = await LoginAsync(client, "ADMIN", "wrong", "203.0.113.50");
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 namespace UniVerein.Api.ApiResults;
@@ -16,4 +17,7 @@ public class WebPageConfigResult
 
     [JsonPropertyName("demo")]
     public bool Demo { get; set; }
+
+    [JsonPropertyName("capabilities")]
+    public IReadOnlyList<string> Capabilities { get; set; } = [];
 }

@@ -32,6 +32,8 @@ import Brightness4Icon from '@mui/icons-material/Brightness4';
 import SettingsBrightnessIcon from '@mui/icons-material/SettingsBrightness';
 
 import { api, Session } from '../api';
+import { usePageConfig } from '../hooks/usePageConfig';
+import { CAPABILITY_BACKUP, CAPABILITY_VERSION_CHECK } from '../utils/capabilities';
 import { Role } from '../types';
 import { useTranslation } from 'react-i18next';
 import { SidebarContent } from '../components/SidebarContent';
@@ -103,6 +105,7 @@ export default function Dashboard({
     latestVersion?: string;
   } | null>(null);
   const { t } = useTranslation();
+  const { config } = usePageConfig();
   const { mode, setMode } = useThemeMode();
 
   const drawerWidth = collapsed ? drawerWidthCollapsed : drawerWidthExpanded;
@@ -184,11 +187,11 @@ export default function Dashboard({
   }, [loadSettings]);
 
   useEffect(() => {
-    if (user.role === Role.ADMIN) {
+    if (user.role === Role.ADMIN && config.capabilities.includes(CAPABILITY_VERSION_CHECK)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       loadFirmwareUpdate();
     }
-  }, [user.role, loadFirmwareUpdate]);
+  }, [user.role, config.capabilities, loadFirmwareUpdate]);
 
   const navItems = [
     {
@@ -452,7 +455,7 @@ export default function Dashboard({
                 {page === 'link-config' && <LinkConfig />}
                 {page === 'contribution-plan-config' && <ContributionPlanConfig />}
                 {page === 'audit' && <Audit />}
-                {page === 'backup' && <Backup />}
+                {page === 'backup' && config.capabilities.includes(CAPABILITY_BACKUP) && <Backup />}
                 {page === 'creditor-config' && <CreditorConfig />}
                 {page === 'general-config' && <GeneralConfig />}
                 {page === 'member-category-config' && <MemberCategoryConfig />}

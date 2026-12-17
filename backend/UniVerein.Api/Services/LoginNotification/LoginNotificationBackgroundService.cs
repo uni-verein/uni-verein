@@ -57,7 +57,7 @@ public class LoginNotificationBackgroundService : BackgroundService
         using IServiceScope scope = _scopeFactory.CreateTenantScope(job.TenantId);
         CryptoService crypto = scope.ServiceProvider.GetRequiredService<CryptoService>();
         TenantRepository repo = scope.ServiceProvider.GetRequiredService<TenantRepository>();
-        MailService mailService = scope.ServiceProvider.GetRequiredService<MailService>();
+        ISystemMailSender mailSender = scope.ServiceProvider.GetRequiredService<ISystemMailSender>();
 
         MailSettingsEntity? mailSettings = await repo.Query<MailSettingsEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
         if (mailSettings == null)
@@ -78,7 +78,7 @@ public class LoginNotificationBackgroundService : BackgroundService
         string? link = string.IsNullOrWhiteSpace(baseUrl) ? null : baseUrl.TrimEnd('/');
 
         EmailRequest request = LoginNotificationMailBuilder.Build(user.Username, job, link);
-        List<EmailResult> results = await mailService.SendBatchAsync([(new Recipient { Email = email }, request)]);
+        List<EmailResult> results = await mailSender.SendBatchAsync([(new Recipient { Email = email }, request)]);
 
         if (results.Count == 1 && results[0].Success)
             Log.Information("LoginNotificationBackgroundService: Sent new device mail to user {UserId}.", job.UserId);

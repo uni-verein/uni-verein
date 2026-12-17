@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Configuration;
 using Serilog;
+using UniVerein.Api.Storage;
+using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
 
 namespace UniVerein.Api.Services;
@@ -14,23 +16,20 @@ public class ReceiptService
 {
     public const long MaxFileSizeBytes = 10L * 1024 * 1024;
 
-    private readonly string _storagePath;
+    private readonly IFileStorage _storage;
+    private readonly ITenantProvider _tenant;
+    private readonly TimeProvider _timeProvider;
 
-    public ReceiptService(IConfiguration config)
+    public ReceiptService(IFileStorage storage, ITenantProvider tenant, TimeProvider timeProvider)
     {
-        _storagePath = config["RECEIPT_STORAGE_PATH"] ?? "/app/receipts";
-    }
-
-    public string StoragePath
-    {
-        get { return _storagePath; }
+        _storage = storage;
+        _tenant = tenant;
+        _timeProvider = timeProvider;
     }
 
     public async Task<ReceiptFileEntity> SaveFileAsync(ReceiptEntity receipt, IFormFile file, string contentType,
         int position)
     {
-        Directory.CreateDirectory(_storagePath);
-
         ReceiptFileEntity receiptFile = new()
         {
             Id = Guid.NewGuid(),
@@ -40,26 +39,29 @@ public class ReceiptService
             Position = position
         };
 
-        string path = GetFilePath(receiptFile);
-        await using FileStream stream = File.Create(path);
-        await file.CopyToAsync(stream);
+        await using MemoryStream buffer = new();
+        await using (Stream input = file.OpenReadStream())
+            await input.CopyToAsync(buffer);
 
+        await StoreAsync(receiptFile, buffer);
         return receiptFile;
     }
 
-    public string GetFilePath(ReceiptFileEntity receiptFile)
+    public async Task StoreContentAsync(ReceiptFileEntity receiptFile, byte[] content, DateTimeOffset? uploadedAt = null)
     {
-        return Path.Combine(_storagePath, receiptFile.Id.ToString());
+        await using MemoryStream buffer = new(content, 0, content.Length, writable: false, publiclyVisible: true);
+        await StoreAsync(receiptFile, buffer, uploadedAt);
     }
 
-    public void DeleteFiles(IEnumerable<ReceiptFileEntity> files)
+    public Task<Stream?> OpenFileAsync(ReceiptFileEntity receiptFile)
+    {
+        return _storage.OpenReadAsync(KeyOf(receiptFile));
+    }
+
+    public async Task DeleteFilesAsync(IEnumerable<ReceiptFileEntity> files)
     {
         foreach (ReceiptFileEntity receiptFile in files)
-        {
-            string path = GetFilePath(receiptFile);
-            if (File.Exists(path))
-                File.Delete(path);
-        }
+            await _storage.DeleteAsync(KeyOf(receiptFile));
     }
 
     public virtual async Task WriteExportZipAsync(Stream output, byte[] csvBytes, List<ReceiptFileEntity> files)
@@ -72,15 +74,17 @@ public class ReceiptService
 
             foreach (ReceiptFileEntity file in files)
             {
-                string path = GetFilePath(file);
-                if (!File.Exists(path))
+                await using Stream? source = await OpenFileAsync(file);
+                if (source == null)
                 {
                     Log.Warning($"ReceiptService: WriteExportZipAsync -> File {file.Id} missing on disk, skipped.");
                     continue;
                 }
 
                 string entryName = $"files/{file.Id}.{GetExtensionFromContentType(file.ContentType)}";
-                await archive.CreateEntryFromFileAsync(path, entryName);
+                ZipArchiveEntry entry = archive.CreateEntry(entryName);
+                await using Stream entryStream = entry.Open();
+                await source.CopyToAsync(entryStream);
             }
         }
     }
@@ -99,5 +103,23 @@ public class ReceiptService
         }
 
         return "bin";
+    }
+
+    private async Task StoreAsync(ReceiptFileEntity receiptFile, MemoryStream buffer, DateTimeOffset? uploadedAt = null)
+    {
+        FileKey key = new(_tenant.TenantId, receiptFile.Id);
+        buffer.Position = 0;
+        await _storage.SaveAsync(key, buffer);
+
+        receiptFile.SizeBytes = buffer.Length;
+        receiptFile.Sha256 = Convert.ToHexStringLower(SHA256.HashData(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)));
+        receiptFile.StorageKind = _storage.Kind;
+        receiptFile.StorageKey = _storage.GetStorageKey(key);
+        receiptFile.UploadedAt = uploadedAt ?? _timeProvider.GetUtcNow();
+    }
+
+    private FileKey KeyOf(ReceiptFileEntity receiptFile)
+    {
+        return new FileKey(receiptFile.TenantId != Guid.Empty ? receiptFile.TenantId : _tenant.TenantId, receiptFile.Id);
     }
 }

@@ -5,6 +5,7 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using UniVerein.Api.ApiRequests;
 using UniVerein.Api.ApiResults;
+using UniVerein.Api.Exceptions;
 using UniVerein.Api.Extensions;
 using UniVerein.Api.Security;
 using Microsoft.AspNetCore.Authorization;
@@ -14,8 +15,9 @@ using UniVerein.Api.Services.LoginNotification;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
 using Microsoft.AspNetCore.Cors;
-using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.RateLimiting;
 using Serilog;
 
 namespace UniVerein.Api.Controllers;
@@ -25,9 +27,13 @@ namespace UniVerein.Api.Controllers;
 [EnableCors("AllowFrontend")]
 public class AuthController : ControllerBase
 {
-    private static readonly string DummyPasswordHash = CryptoService.HashPassword(Guid.NewGuid().ToString());
+    private const string TwoFactorTokenProvider = "Authenticator";
 
     private readonly TenantRepository _repo;
+    private readonly UserManager<UserEntity> _users;
+    private readonly SignInManager<UserEntity> _signIn;
+    private readonly UserAccountService _accounts;
+    private readonly UniVereinPasswordHasher _hasher;
     private readonly JwtService _jwt;
     private readonly LoginAttemptTracker _loginAttempts;
     private readonly TwoFactorService _twoFactor;
@@ -36,11 +42,16 @@ public class AuthController : ControllerBase
     private readonly LoginNotificationQueue _loginNotifications;
     private readonly TimeProvider _timeProvider;
 
-    public AuthController(TenantRepository repo, JwtService jwt, LoginAttemptTracker loginAttempts, TwoFactorService twoFactor,
-        AccountLockoutTracker accountLockout, DeviceTrackingService devices, LoginNotificationQueue loginNotifications,
-        TimeProvider timeProvider)
+    public AuthController(TenantRepository repo, UserManager<UserEntity> users, SignInManager<UserEntity> signIn,
+        UserAccountService accounts, UniVereinPasswordHasher hasher, JwtService jwt, LoginAttemptTracker loginAttempts,
+        TwoFactorService twoFactor, AccountLockoutTracker accountLockout, DeviceTrackingService devices,
+        LoginNotificationQueue loginNotifications, TimeProvider timeProvider)
     {
         _repo = repo;
+        _users = users;
+        _signIn = signIn;
+        _accounts = accounts;
+        _hasher = hasher;
         _jwt = jwt;
         _loginAttempts = loginAttempts;
         _twoFactor = twoFactor;
@@ -56,7 +67,7 @@ public class AuthController : ControllerBase
     public async Task<ActionResult> LoginAsync([FromBody] LoginRequest request)
     {
         string clientIp = HttpContext.GetClientIpAddress();
-        string loginSubject = $"{_repo.CurrentTenantId}|{request.Username}";
+        string loginSubject = $"{_repo.CurrentTenantId}|{_users.NormalizeName(request.Username) ?? request.Username}";
 
         TimeSpan? remaining = _loginAttempts.GetRemainingLockout(loginSubject, clientIp);
         if (remaining.HasValue)
@@ -70,33 +81,30 @@ public class AuthController : ControllerBase
             });
         }
 
-        UserEntity? user = await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Username == request.Username);
+        UserEntity? user = await _users.FindByNameAsync(request.Username);
         if (user == null)
         {
-            // Pay the same Argon2id cost as a real login attempt so the response time
-            // does not reveal whether the username exists.
-            try
-            {
-                CryptoService.VerifyPassword(request.Password, DummyPasswordHash);
-            }
-            catch (Exception)
-            {
-                // ignored: only used to equalize timing
-            }
+            _hasher.VerifyDummy(request.Password);
 
             _loginAttempts.RegisterFailure(loginSubject, clientIp);
             Log.Warning("AuthController: Login failed, user not found.");
             return Unauthorized();
         }
 
+        bool legacyHash = UniVereinPasswordHasher.IsLegacyFormat(user.PasswordHash);
         try
         {
-            if (!CryptoService.VerifyPassword(request.Password, user.PasswordHash))
+            Microsoft.AspNetCore.Identity.SignInResult passwordCheck = await _signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: false);
+            if (!passwordCheck.Succeeded)
             {
                 _loginAttempts.RegisterFailure(loginSubject, clientIp);
                 Log.Warning("AuthController: LoginAsync -> Wrong password for user {UserId}.", user.Id);
                 return Unauthorized();
             }
+        }
+        catch (PasswordHashingBusyException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -104,6 +112,9 @@ public class AuthController : ControllerBase
                 user.Id, ex.GetType().Name);
             return Unauthorized();
         }
+
+        if (legacyHash)
+            user = await ReloadIfRehashWasNotSavedAsync(user);
 
         _loginAttempts.Reset(loginSubject, clientIp);
         user.FailedAttempts = 0;
@@ -131,12 +142,12 @@ public class AuthController : ControllerBase
     {
         string clientIp = HttpContext.GetClientIpAddress();
 
-        (Guid UserId, int SessionVersion)? challenge = _twoFactor.ValidateChallenge(request.Challenge);
+        (Guid UserId, string StampDigest)? challenge = _twoFactor.ValidateChallenge(request.Challenge);
         UserEntity? user = challenge.HasValue
-            ? await _repo.Query<UserEntity>().FirstOrDefaultAsync(x => x.Id == challenge.Value.UserId)
+            ? await _users.FindByIdAsync(challenge.Value.UserId.ToString())
             : null;
 
-        if (user == null || user.SessionVersion != challenge!.Value.SessionVersion ||
+        if (user == null || TwoFactorService.StampDigest(user.SecurityStamp) != challenge!.Value.StampDigest ||
             !user.TotpEnabled || string.IsNullOrEmpty(user.TotpSecret))
         {
             Log.Warning("AuthController: LoginTwoFactorAsync -> Invalid or expired challenge.");
@@ -157,14 +168,9 @@ public class AuthController : ControllerBase
         if (reservationLock.HasValue)
             return TwoFactorBlocked(reservationLock.Value, recoveryCodeAllowed: true);
 
-        string secret = _twoFactor.DecryptSecret(user.TotpSecret)!;
-        if (_twoFactor.TryVerifyCode(secret, request.Code, user.TotpLastUsedStep, out long step))
+        if (!await _users.VerifyTwoFactorTokenAsync(user, TwoFactorTokenProvider, request.Code ?? string.Empty))
         {
-            user.TotpLastUsedStep = step;
-        }
-        else
-        {
-            if (!await _twoFactor.TryConsumeRecoveryCodeAsync(user.Id, request.Code))
+            if (!(await _users.RedeemTwoFactorRecoveryCodeAsync(user, request.Code ?? string.Empty)).Succeeded)
             {
                 _loginAttempts.RegisterFailure(trackerSubject, clientIp, LoginAttemptScope.TwoFactorLogin);
                 Log.Warning("AuthController: LoginTwoFactorAsync -> Wrong code for user {UserId}.", user.Id);
@@ -180,9 +186,17 @@ public class AuthController : ControllerBase
 
         _loginAttempts.Reset(trackerSubject, clientIp, LoginAttemptScope.TwoFactorLogin);
         _accountLockout.Reset(user.Id);
-        _repo.Update(user);
-        await _repo.SaveChangesAsync();
         return await CompleteLoginAsync(user);
+    }
+
+    private async Task<UserEntity> ReloadIfRehashWasNotSavedAsync(UserEntity user)
+    {
+        string? stored = await _repo.Query<UserEntity>().Where(x => x.Id == user.Id).Select(x => x.SecurityStamp).FirstOrDefaultAsync();
+        if (stored == user.SecurityStamp)
+            return user;
+
+        _repo.Detach(user);
+        return (await _users.FindByIdAsync(user.Id.ToString()))!;
     }
 
     private ObjectResult TwoFactorBlocked(TimeSpan remaining, bool recoveryCodeAllowed)
@@ -226,7 +240,7 @@ public class AuthController : ControllerBase
     {
         Log.Information("AuthController: LoginAsync -> User {UserId} logged in with role {Role}.", user.Id, user.Role);
         await _devices.RegisterAsync(user.Id, HttpContext);
-        string token = _jwt.IssueSession(HttpContext, user);
+        string token = await _jwt.IssueSessionAsync(HttpContext, user);
 
         return Ok(new LoginApiResult
         {
@@ -253,8 +267,10 @@ public class AuthController : ControllerBase
         Guid userId = HttpContext.GetActorId();
         if (userId != Guid.Empty)
         {
-            await _repo.Query<UserEntity>().Where(x => x.Id == userId)
-                .ExecuteUpdateAsync(x => x.SetProperty(u => u.SessionVersion, u => u.SessionVersion + 1));
+            UserEntity? user = await _users.FindByIdAsync(userId.ToString());
+            if (user != null)
+                await _accounts.RevokeSessionsAsync(user);
+
             Log.Information("AuthController: LogoutAsync -> User {UserId} logged out, all sessions revoked.", userId);
         }
 

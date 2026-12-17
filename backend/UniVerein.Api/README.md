@@ -1,5 +1,5 @@
 ## Add migrations
-1. Start a mysql database:
+1. Start a PostgreSQL database:
 ```
 docker run --name postgres-db -e POSTGRES_PASSWORD=passwort -e POSTGRES_USER=uni_verein_user -e POSTGRES_DB=uni_verein -p 5432:5432 -d postgres:17-alpine
 ```

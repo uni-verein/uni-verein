@@ -19,6 +19,7 @@ import { UUIDTypes } from 'uuid';
 import { useSnackbar } from '../../hooks/useSnackbar';
 import { useTranslation } from 'react-i18next';
 import { PasswordField } from '../PasswordField';
+import { checkPassword, MAX_PASSWORD_LENGTH } from '../../utils/passwordPolicy';
 
 type FormErrors = {
   username?: string;
@@ -72,13 +73,15 @@ export function UserDialog({
 
     if (!user && !formData.password) {
       newErrors.password = t('pages.userManagement.validation.passwordEmpty');
-    } else if (
-      (!user && formData.password.length < 11) ||
-      (user && formData.password.length > 0 && formData.password.length < 11)
-    ) {
-      newErrors.password = t('pages.userManagement.validation.passwordTooShort');
-    } else if (formData.password.length > 50) {
-      newErrors.password = t('pages.userManagement.validation.passwordTooLong');
+    } else if (formData.password.length > 0) {
+      const passwordIssue = checkPassword(formData.password);
+      if (passwordIssue === 'tooShort') {
+        newErrors.password = t('pages.userManagement.validation.passwordTooShort');
+      } else if (passwordIssue === 'tooLong') {
+        newErrors.password = t('pages.userManagement.validation.passwordTooLong');
+      } else if (passwordIssue === 'complexity') {
+        newErrors.password = t('pages.userManagement.validation.passwordComplexity');
+      }
     }
 
     if (requiresCurrentPassword && !formData.currentPassword) {
@@ -189,8 +192,8 @@ export function UserDialog({
             if (errors.password !== undefined) setErrors({ ...errors, password: undefined });
           }}
           error={!!errors.password}
-          helperText={errors.password ?? `${formData.password.length}/50`}
-          slotProps={{ htmlInput: { maxLength: 50 } }}
+          helperText={errors.password ?? `${formData.password.length}/${MAX_PASSWORD_LENGTH}`}
+          slotProps={{ htmlInput: { maxLength: MAX_PASSWORD_LENGTH } }}
         />
         {isOwnAccount && (
           <PasswordField

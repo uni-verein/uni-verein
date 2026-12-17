@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using UniVerein.Api.ApiResults;
+using UniVerein.Api.Editions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UniVerein.DAL.Data;
@@ -14,6 +15,7 @@ using UniVerein.DAL.Entities;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using UniVerein.Api.Query;
+using UniVerein.Api.Models.Enums;
 
 namespace UniVerein.Api.Controllers;
 
@@ -139,6 +141,7 @@ public class NotificationController : ControllerBase
     }
 
     [Authorize(Roles = nameof(UserRole.ADMIN))]
+    [RequiresFeature(Feature.VersionCheck)]
     [HttpGet("firmware-update")]
     public async Task<ActionResult<FirmwareUpdateResult>> GetAsync()
     {

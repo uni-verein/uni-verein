@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Konscious.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
+using UniVerein.Api.Security;
 
 namespace UniVerein.Api.Services;
 
@@ -15,13 +16,14 @@ public class CryptoService
     private const int Iterations = 5;
     private const int MemorySize = 65536;
 
-    public CryptoService(IConfiguration config)
+    public CryptoService(IConfiguration config) : this(new ConfigurationKeyProvider(config))
     {
-        if (string.IsNullOrWhiteSpace(config["HMAC_KEY"]) || string.IsNullOrWhiteSpace(config["CRYPTO_KEY"]))
-            throw new ArgumentException("The configuration HMAC_KEY and CRYPTO_KEY are required.");
+    }
 
-        _hmacKey = Convert.FromBase64String(config["HMAC_KEY"]!);
-        _key = Convert.FromBase64String(config["CRYPTO_KEY"]!);
+    public CryptoService(IKeyProvider keys)
+    {
+        _hmacKey = keys.GetHmacKey();
+        _key = keys.GetEncryptionKey();
     }
 
     public string Encrypt(string text)

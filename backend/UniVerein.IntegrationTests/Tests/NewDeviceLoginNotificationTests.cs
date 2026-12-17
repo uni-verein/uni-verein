@@ -243,7 +243,7 @@ public class NewDeviceLoginNotificationTests : IntegrationTestBase
         await WithDbContext(async db =>
         {
             UserEntity user = await db.Users.SingleAsync(u => u.Id == _userId);
-            user.SessionVersion++;
+            user.SecurityStamp = Guid.NewGuid().ToString("N");
             await db.SaveChangesAsync();
         });
 
@@ -376,7 +376,7 @@ public class NewDeviceLoginNotificationTests : IntegrationTestBase
         {
             UserEntity user = await db.Users.SingleAsync(u => u.Id == _userId);
             user.TotpEnabled = true;
-            user.TotpSecret = GetService<TwoFactorService>().EncryptSecret(secret);
+            user.TotpSecret = GetService<CryptoService>().Encrypt(secret);
             await db.SaveChangesAsync();
         });
 
@@ -413,7 +413,7 @@ public class NewDeviceLoginNotificationTests : IntegrationTestBase
         {
             UserEntity user = await db.Users.SingleAsync(u => u.Id == _userId);
             user.TotpEnabled = true;
-            user.TotpSecret = GetService<TwoFactorService>().EncryptSecret(TwoFactorService.GenerateSecret());
+            user.TotpSecret = GetService<CryptoService>().Encrypt(TwoFactorService.GenerateSecret());
             await db.SaveChangesAsync();
         });
 

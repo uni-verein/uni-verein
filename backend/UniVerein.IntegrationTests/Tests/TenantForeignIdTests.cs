@@ -19,14 +19,6 @@ public class TenantForeignIdTests : IntegrationTestBase
     {
     }
 
-    private sealed class EndpointCase
-    {
-        public required string Method { get; init; }
-        public required string Path { get; init; }
-        public string Body { get; init; } = "{}";
-        public override string ToString() => $"{Method} {Path}";
-    }
-
     // The tokens in braces are replaced by the id of the matching record of the other tenant.
     private static readonly EndpointCase[] Cases =
     [
@@ -148,12 +140,6 @@ public class TenantForeignIdTests : IntegrationTestBase
         });
 
         return ids;
-    }
-
-    private async Task WithTenantContext(Guid tenantId, Func<AppDbContext, Task> action)
-    {
-        using IServiceScope scope = Factory.Services.GetRequiredService<IServiceScopeFactory>().CreateTenantScope(tenantId);
-        await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
     private static string Fill(string template, Dictionary<string, Guid> ids)

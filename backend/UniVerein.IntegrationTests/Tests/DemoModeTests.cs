@@ -9,11 +9,13 @@ using Shouldly;
 using UniVerein.Api;
 using UniVerein.Api.ApiResults;
 using UniVerein.Api.Controllers;
+using UniVerein.Api.Editions;
 using UniVerein.Api.Exceptions;
 using UniVerein.Api.Extensions;
 using UniVerein.DAL.Entities.Enums;
 using UniVerein.IntegrationTests.Infrastructure;
 using Xunit;
+using UniVerein.Api.Models.Enums;
 
 namespace UniVerein.IntegrationTests.Tests;
 
@@ -25,9 +27,9 @@ public class DemoModeTests : IntegrationTestBase
     }
 
     [Fact]
-    public void BackupController_IsDisabledInDemo()
+    public void BackupController_RequiresTheBackupFeature()
     {
-        typeof(BackupController).GetCustomAttribute<DisabledInDemoAttribute>().ShouldNotBeNull();
+        typeof(BackupController).GetCustomAttribute<RequiresFeatureAttribute>()!.Feature.ShouldBe(Feature.Backup);
     }
 
     [Theory]

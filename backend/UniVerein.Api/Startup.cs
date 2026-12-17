@@ -4,7 +4,10 @@ using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using System.Threading.Tasks;
+using UniVerein.Api.Editions;
+using UniVerein.Api.Backup;
 using UniVerein.Api.Extensions;
+using UniVerein.Api.Persistence;
 using UniVerein.Api.Security;
 using UniVerein.Api.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +27,8 @@ using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using UniVerein.Api.Services.Demo;
 using UniVerein.Api.Services.Firmware;
+using UniVerein.Api.Services.Receipts;
+using UniVerein.Api.Storage;
 using UniVerein.Api.Services.Calendar;
 using UniVerein.Api.Services.LoginNotification;
 using Microsoft.AspNetCore.Http;
@@ -34,14 +39,17 @@ namespace UniVerein.Api
     public class Startup
     {
         private readonly IConfiguration _configuration;
+        private readonly IEditionInfo? _edition;
 
-        public Startup(IConfiguration configuration)
+        public Startup(IConfiguration configuration, IEditionInfo? edition = null)
         {
             _configuration = configuration;
+            _edition = edition;
         }
 
         public void ConfigureServices(IServiceCollection services)
         {
+            services.AddEditions(_edition);
             services.AddSignalR();
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<LoginAttemptTracker>();
@@ -63,21 +71,31 @@ namespace UniVerein.Api
                         opt.UseNpgsql(connectionString);
                 });
 
+            services.AddUniVereinIdentity();
+            services.AddTenancy();
             services.AddScoped<TenantContext>();
             services.AddScoped<ITenantProvider>(sp => sp.GetRequiredService<TenantContext>());
-            services.AddScoped<CryptoService>();
+            services.AddSingleton<IKeyProvider, ConfigurationKeyProvider>();
+            services.AddSingleton<IFileStorage, LocalFileStorage>();
+            services.AddScoped<IBackupProvider, PgDumpBackupProvider>();
+            services.AddScoped<ITenantMigrationRunner, DatabaseMigrationRunner>();
+            services.AddScoped(sp => new CryptoService(sp.GetRequiredService<IKeyProvider>()));
             services.AddScoped<SepaService>();
             services.AddScoped<JwtService>();
             services.AddScoped<TwoFactorService>();
+            services.AddScoped<UserIdentityBackfillService>();
+            services.AddScoped<UserAccountService>();
             services.AddScoped<DeviceTrackingService>();
             services.AddSingleton<LoginNotificationQueue>();
             services.AddScoped<MailService>();
+            services.AddScoped<ISystemMailSender>(sp => sp.GetRequiredService<MailService>());
             services.AddScoped<ContributionService>();
             services.AddScoped<AuditService>();
             services.AddScoped<MemberService>();
             services.AddScoped<BackupService>();
-            services.AddScoped<ContributionService>();
             services.AddScoped<ReceiptService>();
+            services.AddScoped<ReceiptFileBackfillService>();
+            services.AddSingleton<ReceiptFileMaintenanceQueue>();
             services.AddScoped<IncomeService>();
             services.AddScoped<FinanceAnalyticsService>();
             services.AddScoped<ClubIdentityService>();
@@ -93,7 +111,8 @@ namespace UniVerein.Api
             services.AddScoped<SelfEnrollmentNotificationService>();
             services.AddScoped<CalendarNotificationService>();
             services.AddScoped<CalendarReminderService>();
-            services.AddSingleton<CalendarMailQueue>();
+            services.AddSingleton(sp => new CalendarMailQueue(sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<IConfiguration>().GetValue(CalendarMailQueue.TenantLimitConfigKey, 0)));
 
             services.AddScoped<DemoDataService>();
             if (DemoMode.IsResetEnabled(_configuration))
@@ -102,6 +121,7 @@ namespace UniVerein.Api
             services.AddHostedService<ContributionBackgroundService>();
             services.AddHttpClient<FirmwareService>();
             services.AddHostedService<FirmwareCheckBackgroundService>();
+            services.AddHostedService<ReceiptFileMaintenanceService>();
             services.AddHostedService<PendingSelfEnrollmentCleanupService>();
             services.AddHostedService<CalendarMailBackgroundService>();
             services.AddHostedService<LoginNotificationBackgroundService>();
@@ -110,15 +130,13 @@ namespace UniVerein.Api
             services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer(options =>
                 {
-                    byte[] key = Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!);
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuer = true,
                         ValidateAudience = true,
                         ValidIssuer = _configuration["Jwt:Issuer"],
                         ValidAudience = _configuration["Jwt:Issuer"],
-                        ValidateIssuerSigningKey = true,
-                        IssuerSigningKey = new SymmetricSecurityKey(key)
+                        ValidateIssuerSigningKey = true
                     };
 
                     options.Events = new JwtBearerEvents
@@ -138,18 +156,17 @@ namespace UniVerein.Api
                         {
                             string? userIdClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                             string? roleClaim = context.Principal?.FindFirst(ClaimTypes.Role)?.Value;
-                            string? sessionVersionClaim = context.Principal?.FindFirst(JwtService.SessionVersionClaim)?.Value;
+                            string? stampClaim = context.Principal?.FindFirst(AppClaimTypes.SecurityStamp)?.Value;
+                            string? tenantClaim = context.Principal?.FindFirst(AppClaimTypes.Tenant)?.Value;
                             bool valid = false;
                             if (Guid.TryParse(userIdClaim, out Guid userId) &&
                                 Enum.TryParse(roleClaim, out UserRole role) && Enum.IsDefined(role) &&
-                                int.TryParse(sessionVersionClaim, out int sessionVersion))
+                                !string.IsNullOrEmpty(stampClaim) &&
+                                Guid.TryParse(tenantClaim, out Guid tokenTenantId))
                             {
                                 TenantRepository tenantRepo = context.HttpContext.RequestServices.GetRequiredService<TenantRepository>();
-                                string? tenantClaim = context.Principal?.FindFirst(JwtService.TenantClaim)?.Value;
-                                bool tenantMatches = tenantClaim == null ||
-                                                     (Guid.TryParse(tenantClaim, out Guid tokenTenantId) && tokenTenantId == tenantRepo.CurrentTenantId);
-                                valid = tenantMatches && await tenantRepo.Query<UserEntity>().AnyAsync(u =>
-                                    u.Id == userId && u.Role == role && u.SessionVersion == sessionVersion);
+                                valid = tokenTenantId == tenantRepo.CurrentTenantId && await tenantRepo.Query<UserEntity>().AnyAsync(u =>
+                                    u.Id == userId && u.Role == role && u.SecurityStamp == stampClaim);
                             }
 
                             if (!valid)
@@ -174,6 +191,10 @@ namespace UniVerein.Api
                         }
                     };
                 });
+
+            services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+                .Configure<IKeyProvider>((options, keys) =>
+                    options.TokenValidationParameters.IssuerSigningKey = new SymmetricSecurityKey(keys.GetJwtSigningKey()));
 
             services.AddAuthorization(options =>
             {
@@ -207,7 +228,7 @@ namespace UniVerein.Api
             {
                 options.AddPolicy(policyName, httpContext =>
                     RateLimitPartition.GetFixedWindowLimiter(
-                        partitionKey: httpContext.GetClientIpAddress(),
+                        partitionKey: httpContext.RequestServices.GetRequiredService<IRateLimitKeyProvider>().GetPartitionKey(httpContext),
                         factory: _ => new FixedWindowRateLimiterOptions
                         {
                             PermitLimit = GetPermitLimit(httpContext, configKey, defaultPermitLimit),
@@ -242,6 +263,8 @@ namespace UniVerein.Api
 
         public void Configure(IApplicationBuilder app)
         {
+            app.UseFeatureGatedControllers();
+
             app.UseForwardedHeaders(new ForwardedHeadersOptions
             {
                 ForwardedHeaders = ForwardedHeaders.XForwardedFor,
@@ -257,10 +280,17 @@ namespace UniVerein.Api
             {
                 options.GetLevel = RequestLogLevel.GetLevel;
                 options.GetMessageTemplateProperties = RequestLogSanitizer.GetMessageTemplateProperties;
+                options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
+                {
+                    TenantResolution? resolution = httpContext.GetTenantResolution();
+                    if (resolution != null)
+                        diagnosticContext.Set("TenantId", resolution.TenantId);
+                };
             });
             app.UseExceptionHandler();
 
             app.UseCors("AllowFrontend");
+            app.UseTenantResolution();
             app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();

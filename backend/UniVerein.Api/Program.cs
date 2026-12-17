@@ -1,13 +1,16 @@
 using System;
 using UniVerein.Api;
 using UniVerein.Api.Extensions;
+using UniVerein.Api.Persistence;
 using UniVerein.Api.Services;
 using UniVerein.Api.Services.Demo;
 using UniVerein.Api.Tenancy;
 using UniVerein.DAL.Data;
+using UniVerein.DAL.Entities;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -58,16 +61,17 @@ try
         }
         else
         {
-            database.Migrate();
-            Log.Information("Database migrations applied.");
+            await scope.ServiceProvider.GetRequiredService<ITenantMigrationRunner>().MigrateAsync();
             bool demoReset = DemoMode.IsResetEnabled(app.Configuration) &&
                              await scope.ServiceProvider.GetRequiredService<DemoDataService>().ResetAsync();
             if (!demoReset)
             {
-                await DefaultDataSeeder.SeedAsync(globalRepo, scope.ServiceProvider.GetRequiredService<TenantRepository>());
+                await DefaultDataSeeder.SeedAsync(globalRepo, scope.ServiceProvider.GetRequiredService<TenantRepository>(),
+                    scope.ServiceProvider.GetRequiredService<IPasswordHasher<UserEntity>>());
                 await app.Services.GetRequiredService<IServiceScopeFactory>().ForEachTenantAsync(async services =>
                     await services.GetRequiredService<IReferenceDataSeeder>().SeedAsync(services.GetRequiredService<TenantRepository>()));
             }
+            await UserIdentityBackfillService.RunForAllTenantsAsync(app.Services.GetRequiredService<IServiceScopeFactory>());
         }
     }
 

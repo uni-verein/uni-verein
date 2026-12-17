@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using UniVerein.DAL.Entities;
 using UniVerein.DAL.Entities.Enums;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
@@ -9,6 +10,8 @@ namespace UniVerein.IntegrationTests.Infrastructure;
 
 public static class JwtTestHelper
 {
+    public const string TestSecurityStamp = "test-security-stamp";
+
     private static readonly Guid AdminId = Guid.NewGuid();
     private static readonly Guid UserId = Guid.NewGuid();
 
@@ -34,8 +37,9 @@ public static class JwtTestHelper
         string username,
         UserRole role,
         TimeSpan? lifetime = null,
-        int? sessionVersion = 0,
-        Guid? tenantId = null)
+        string? securityStamp = TestSecurityStamp,
+        Guid? tenantId = null,
+        bool includeTenant = true)
     {
         SymmetricSecurityKey key = new(Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!));
         SigningCredentials creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -46,10 +50,10 @@ public static class JwtTestHelper
             new Claim(ClaimTypes.Name, username),
             new Claim(ClaimTypes.Role, role.ToString())
         };
-        if (sessionVersion.HasValue)
-            claims.Add(new Claim("session_version", sessionVersion.Value.ToString(), ClaimValueTypes.Integer32));
-        if (tenantId.HasValue)
-            claims.Add(new Claim("tenant_id", tenantId.Value.ToString()));
+        if (securityStamp != null)
+            claims.Add(new Claim("security_stamp", securityStamp));
+        if (includeTenant)
+            claims.Add(new Claim("tenant_id", (tenantId ?? TenantEntity.DefaultId).ToString()));
 
         JwtSecurityToken token = new JwtSecurityToken(
             issuer: configuration["Jwt:Issuer"],

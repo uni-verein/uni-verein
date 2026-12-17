@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using UniVerein.Api.ApiRequests;
 using UniVerein.DAL.Entities.Enums;
@@ -136,14 +136,14 @@ public class SessionRevocationTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData(1)]
+    [InlineData("stale-security-stamp")]
     [InlineData(null)]
-    public async Task TokenWithStaleOrMissingSessionVersion_IsRejected(int? sessionVersion)
+    public async Task TokenWithStaleOrMissingSecurityStamp_IsRejected(string? securityStamp)
     {
         // Arrange
         (_, Guid userId) = await CreateUserAndClientAsync(UserRole.USER, "session-user");
         string token = JwtTestHelper.CreateToken(GetService<IConfiguration>(), userId, "session-user", UserRole.USER,
-            sessionVersion: sessionVersion);
+            securityStamp: securityStamp);
 
         // Act
         HttpStatusCode status = await GetSessionStatusAsync(token);

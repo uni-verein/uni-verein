@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -71,6 +72,29 @@ public class DemoDataServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ResetAsync_CreatesTheUsersWithTheNormalizedFieldsOfIdentity()
+    {
+        // Act
+        await ResetAsync(_demoFactory);
+
+        // Assert
+        using IServiceScope scope = _demoFactory.Services.CreateScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        ILookupNormalizer normalizer = scope.ServiceProvider.GetRequiredService<ILookupNormalizer>();
+        CryptoService crypto = scope.ServiceProvider.GetRequiredService<CryptoService>();
+        List<UserEntity> users = await db.Users.ToListAsync();
+
+        users.Count.ShouldBe(3);
+        foreach (UserEntity user in users)
+        {
+            user.NormalizedUserName.ShouldBe(normalizer.NormalizeName(user.Username));
+            user.NormalizedEmail.ShouldBe(normalizer.NormalizeEmail(crypto.Decrypt(user.Email)));
+            user.NormalizedEmail.ShouldNotBeNull();
+            user.SecurityStamp.ShouldNotBeNullOrEmpty();
+        }
+    }
+
+    [Fact]
     public async Task ResetAsync_CreatesMembersFinanceDataAndMailSettings()
     {
         // Act
@@ -79,7 +103,6 @@ public class DemoDataServiceTests : IAsyncLifetime
         // Assert
         using IServiceScope scope = _demoFactory.Services.CreateScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        ReceiptService receipts = scope.ServiceProvider.GetRequiredService<ReceiptService>();
 
         (await db.Members.CountAsync()).ShouldBe(DemoDataService.MemberCount);
         (await db.Contributions.CountAsync()).ShouldBeGreaterThan(0);
@@ -117,9 +140,15 @@ public class DemoDataServiceTests : IAsyncLifetime
         files.Count.ShouldBe(DemoDataService.ReceiptCount);
         foreach (ReceiptFileEntity file in files)
         {
-            string path = receipts.GetFilePath(file);
+            string path = Path.Combine(_receiptsDirectory, file.Id.ToString());
             File.Exists(path).ShouldBeTrue();
-            (await File.ReadAllBytesAsync(path)).Take(4).ShouldBe("%PDF"u8.ToArray());
+            byte[] content = await File.ReadAllBytesAsync(path);
+            content.Take(4).ShouldBe("%PDF"u8.ToArray());
+            file.SizeBytes.ShouldBe(content.Length);
+            file.Sha256.ShouldBe(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(content)));
+            file.StorageKind.ShouldBe("local");
+            file.StorageKey.ShouldBe(file.Id.ToString());
+            file.UploadedAt!.Value.ShouldBe(file.CreatedAt, TimeSpan.FromSeconds(1));
         }
     }
 
@@ -280,6 +309,6 @@ public class DemoDataServiceTests : IAsyncLifetime
     {
         UserEntity user = users.Single(u => u.Username == username);
         user.Role.ShouldBe(role);
-        CryptoService.VerifyPassword(password, user.PasswordHash).ShouldBeTrue();
+        PasswordCheck.Verify(password, user.PasswordHash!).ShouldBeTrue();
     }
 }

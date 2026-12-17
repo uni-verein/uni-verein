@@ -17,9 +17,8 @@ import { login, submitSetup } from '../api';
 import { PasswordField } from '../components/PasswordField';
 import { LanguageToggle } from '../components/LanguageToggle';
 import { PoweredBy } from '../components/PoweredBy';
+import { checkPassword, MAX_PASSWORD_LENGTH } from '../utils/passwordPolicy';
 
-const MIN_PASSWORD_LENGTH = 10;
-const MAX_PASSWORD_LENGTH = 50;
 const MAX_USERNAME_LENGTH = 50;
 const MAX_EMAIL_LENGTH = 50;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -43,8 +42,10 @@ export default function SetupPage({ onDone }: { onDone: () => void }) {
     if (!email.trim()) return t('pages.setup.validation.emailEmpty');
     if (email.trim().length > MAX_EMAIL_LENGTH) return t('pages.setup.validation.emailTooLong');
     if (!EMAIL_PATTERN.test(email.trim())) return t('pages.setup.validation.emailInvalid');
-    if (password.length < MIN_PASSWORD_LENGTH) return t('pages.setup.validation.passwordTooShort');
-    if (password.length > MAX_PASSWORD_LENGTH) return t('pages.setup.validation.passwordTooLong');
+    const passwordIssue = checkPassword(password);
+    if (passwordIssue === 'tooShort') return t('pages.setup.validation.passwordTooShort');
+    if (passwordIssue === 'tooLong') return t('pages.setup.validation.passwordTooLong');
+    if (passwordIssue === 'complexity') return t('pages.setup.validation.passwordComplexity');
     if (password !== confirmPassword) return t('pages.setup.validation.mismatch');
     return '';
   };

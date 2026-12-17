@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using UniVerein.Api.ApiRequests;
 using UniVerein.Api.ApiResults;
+using UniVerein.Api.Security;
 using UniVerein.Api.Services;
 using UniVerein.DAL.Entities;
 using UniVerein.IntegrationTests.Infrastructure;
@@ -19,6 +20,9 @@ namespace UniVerein.IntegrationTests.Tests;
 
 public class UsersControllerTests : IntegrationTestBase
 {
+    private const string TooLongPassword = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    private const string ValidPassword = "Valid-Password-123";
     private const string CurrentPassword = "current-password-123";
 
     private readonly JsonSerializerOptions _jsonSerializerOptions;
@@ -289,7 +293,12 @@ public class UsersControllerTests : IntegrationTestBase
 
     [Theory]
     [InlineData("testtest")]
-    [InlineData("testtesttesttesttesttesttesttesttesttesttesttesttest")]
+    [InlineData("Short-Pw-1!")]
+    [InlineData("no-uppercase-1!")]
+    [InlineData("NO-LOWERCASE-1!")]
+    [InlineData("No-Digits-Here!")]
+    [InlineData("NoSpecial1Chars")]
+    [InlineData(TooLongPassword)]
     public async Task CreateUser_PasswordIncorrect_BadRequest(string password)
     {
         // Arrange
@@ -305,7 +314,7 @@ public class UsersControllerTests : IntegrationTestBase
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         result.ShouldNotBeNull();
         result.StatusCode.ShouldBe((int)HttpStatusCode.BadRequest);
-        result.MoreInfo.ShouldBe("Password length must be greater than 9 or less 51 characters.");
+        result.MoreInfo.ShouldBe(UniVereinPasswordValidator.Message);
     }
 
     [Fact]
@@ -486,7 +495,12 @@ public class UsersControllerTests : IntegrationTestBase
 
     [Theory]
     [InlineData("testtest")]
-    [InlineData("testtesttesttesttesttesttesttesttesttesttesttesttest")]
+    [InlineData("Short-Pw-1!")]
+    [InlineData("no-uppercase-1!")]
+    [InlineData("NO-LOWERCASE-1!")]
+    [InlineData("No-Digits-Here!")]
+    [InlineData("NoSpecial1Chars")]
+    [InlineData(TooLongPassword)]
     public async Task UpdateUser_PasswordIncorrect_BadRequest(string password)
     {
         // Arrange
@@ -503,7 +517,7 @@ public class UsersControllerTests : IntegrationTestBase
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         result.ShouldNotBeNull();
         result.StatusCode.ShouldBe((int)HttpStatusCode.BadRequest);
-        result.MoreInfo.ShouldBe("Password length must be greater than 9 or less 51 characters.");
+        result.MoreInfo.ShouldBe(UniVereinPasswordValidator.Message);
     }
 
     [Fact]
@@ -564,7 +578,7 @@ public class UsersControllerTests : IntegrationTestBase
         // Arrange
         HttpClient client = CreateAdminClient();
         await CreateUserEntity(id: UserId, role: UserRole.ADMIN);
-        UserUpdateRequest request = CreateUpdateUserRequest(username: "self-all-fields", password: "new-password-123",
+        UserUpdateRequest request = CreateUpdateUserRequest(username: "self-all-fields", password: "New-Password-123",
             mail: "self-new@gmail.com");
         request.Role = UserRole.ADMIN;
 
@@ -585,7 +599,7 @@ public class UsersControllerTests : IntegrationTestBase
             user.ShouldNotBeNull();
             user.Username.ShouldBe("self-all-fields");
             user.Role.ShouldBe(UserRole.ADMIN);
-            CryptoService.VerifyPassword("new-password-123", user.PasswordHash).ShouldBeTrue();
+            PasswordCheck.Verify("New-Password-123", user.PasswordHash!).ShouldBeTrue();
         });
     }
 
@@ -762,11 +776,12 @@ public class UsersControllerTests : IntegrationTestBase
 
     [Theory]
     [InlineData(UserRole.USER, "testtest")]
-    [InlineData(UserRole.USER, "testtesttesttesttesttesttesttesttesttesttesttesttest")]
+    [InlineData(UserRole.USER, "NoSpecial1Chars")]
+    [InlineData(UserRole.USER, TooLongPassword)]
     [InlineData(UserRole.FINANCIAL_MANAGER, "testtest")]
-    [InlineData(UserRole.FINANCIAL_MANAGER, "testtesttesttesttesttesttesttesttesttesttesttesttest")]
+    [InlineData(UserRole.FINANCIAL_MANAGER, TooLongPassword)]
     [InlineData(UserRole.ADMIN, "testtest")]
-    [InlineData(UserRole.ADMIN, "testtesttesttesttesttesttesttesttesttesttesttesttest")]
+    [InlineData(UserRole.ADMIN, TooLongPassword)]
     public async Task UpdateAccountUser_PasswordIncorrect_BadRequest(UserRole role, string password)
     {
         // Arrange
@@ -783,7 +798,7 @@ public class UsersControllerTests : IntegrationTestBase
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         result.ShouldNotBeNull();
         result.StatusCode.ShouldBe((int)HttpStatusCode.BadRequest);
-        result.MoreInfo.ShouldBe("Password length must be greater than 9 or less 51 characters.");
+        result.MoreInfo.ShouldBe(UniVereinPasswordValidator.Message);
     }
 
     [Theory]
@@ -882,7 +897,7 @@ public class UsersControllerTests : IntegrationTestBase
         // Arrange
         HttpClient client = CreateClient(role);
         await CreateUserEntity(id: UserId);
-        UserUpdateRequest request = CreateUpdateUserRequest(password: "new-password-123");
+        UserUpdateRequest request = CreateUpdateUserRequest(password: "New-Password-123");
 
         // Act
         HttpResponseMessage response = await client.PatchAsJsonAsync("/users/account", request);
@@ -893,7 +908,7 @@ public class UsersControllerTests : IntegrationTestBase
         {
             UserEntity? user = await db.Users.FindAsync(UserId);
             user.ShouldNotBeNull();
-            CryptoService.VerifyPassword("new-password-123", user.PasswordHash).ShouldBeTrue();
+            PasswordCheck.Verify("New-Password-123", user.PasswordHash!).ShouldBeTrue();
             user.FailedAttempts.ShouldBe(0);
         });
     }
@@ -936,7 +951,7 @@ public class UsersControllerTests : IntegrationTestBase
 
         // Act
         HttpResponseMessage response =
-            await client.PatchAsJsonAsync("/users/account", CreateUpdateUserRequest(password: "new-password-123"));
+            await client.PatchAsJsonAsync("/users/account", CreateUpdateUserRequest(password: "New-Password-123"));
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
@@ -944,7 +959,7 @@ public class UsersControllerTests : IntegrationTestBase
         {
             UserEntity? user = await db.Users.FindAsync(UserId);
             user.ShouldNotBeNull();
-            CryptoService.VerifyPassword(CurrentPassword, user.PasswordHash).ShouldBeTrue();
+            PasswordCheck.Verify(CurrentPassword, user.PasswordHash!).ShouldBeTrue();
         });
     }
 
@@ -954,7 +969,7 @@ public class UsersControllerTests : IntegrationTestBase
         // Arrange
         HttpClient client = CreateAdminClient();
         UserEntity userEntity = await CreateUserEntity();
-        UserUpdateRequest request = CreateUpdateUserRequest(password: "admin-reset-123", currentPassword: null);
+        UserUpdateRequest request = CreateUpdateUserRequest(password: "Admin-Reset-123", currentPassword: null);
 
         // Act
         HttpResponseMessage response = await client.PatchAsJsonAsync($"/users/{userEntity.Id}", request);
@@ -965,7 +980,7 @@ public class UsersControllerTests : IntegrationTestBase
         {
             UserEntity? user = await db.Users.FindAsync(userEntity.Id);
             user.ShouldNotBeNull();
-            CryptoService.VerifyPassword("admin-reset-123", user.PasswordHash).ShouldBeTrue();
+            PasswordCheck.Verify("Admin-Reset-123", user.PasswordHash!).ShouldBeTrue();
         });
     }
 
@@ -977,7 +992,7 @@ public class UsersControllerTests : IntegrationTestBase
         // Arrange
         HttpClient client = CreateAdminClient();
         UserEntity userEntity = await CreateUserEntity(id: UserId, role: UserRole.ADMIN);
-        UserUpdateRequest request = CreateUpdateUserRequest(password: "new-password-123", currentPassword: currentPassword);
+        UserUpdateRequest request = CreateUpdateUserRequest(password: "New-Password-123", currentPassword: currentPassword);
         request.Role = null;
 
         // Act
@@ -1000,7 +1015,7 @@ public class UsersControllerTests : IntegrationTestBase
         // Arrange
         HttpClient client = CreateAdminClient();
         await CreateUserEntity(id: UserId, role: UserRole.ADMIN);
-        UserUpdateRequest request = CreateUpdateUserRequest(password: "new-password-123");
+        UserUpdateRequest request = CreateUpdateUserRequest(password: "New-Password-123");
         request.Role = null;
 
         // Act
@@ -1012,7 +1027,7 @@ public class UsersControllerTests : IntegrationTestBase
         {
             UserEntity? user = await db.Users.FindAsync(UserId);
             user.ShouldNotBeNull();
-            CryptoService.VerifyPassword("new-password-123", user.PasswordHash).ShouldBeTrue();
+            PasswordCheck.Verify("New-Password-123", user.PasswordHash!).ShouldBeTrue();
         });
     }
 
@@ -1266,7 +1281,7 @@ public class UsersControllerTests : IntegrationTestBase
         return new UserRequest()
         {
             Username = username ?? Guid.NewGuid().ToString(),
-            Password = password ?? Guid.NewGuid().ToString(),
+            Password = password ?? ValidPassword,
             Email = mail ?? "test@gmail.com",
             Role = UserRole.USER
         };
@@ -1278,7 +1293,7 @@ public class UsersControllerTests : IntegrationTestBase
         return new UserUpdateRequest()
         {
             Username = username ?? Guid.NewGuid().ToString(),
-            Password = password ?? Guid.NewGuid().ToString(),
+            Password = password ?? ValidPassword,
             CurrentPassword = currentPassword,
             Email = mail ?? "test2@gmail.com",
             Role = UserRole.USER
