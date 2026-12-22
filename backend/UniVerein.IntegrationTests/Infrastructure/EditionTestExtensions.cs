@@ -13,7 +13,7 @@ public static class EditionTestExtensions
 {
     public static WebApplicationFactory<Startup> WithEdition(this WebApplicationFactory<Startup> factory, Edition edition, TestTenantHosts? hosts = null)
     {
-        if (edition != Edition.Managed)
+        if (edition != Edition.MANAGED)
             return factory.WithEditionOnly(edition);
 
         if (hosts == null)

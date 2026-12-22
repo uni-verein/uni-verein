@@ -29,7 +29,7 @@ public class DemoModeTests : IntegrationTestBase
     [Fact]
     public void BackupController_RequiresTheBackupFeature()
     {
-        typeof(BackupController).GetCustomAttribute<RequiresFeatureAttribute>()!.Feature.ShouldBe(Feature.Backup);
+        typeof(BackupController).GetCustomAttribute<RequiresFeatureAttribute>()!.Feature.ShouldBe(Feature.BACKUP);
     }
 
     [Theory]

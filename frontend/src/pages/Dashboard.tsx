@@ -63,7 +63,7 @@ const Calendar = lazy(() => import('./Calendar'));
 const CalendarCategoryConfig = lazy(() => import('./CalendarCategoryConfig'));
 
 const drawerWidthExpanded = 280;
-const drawerWidthCollapsed = 64;
+const drawerWidthCollapsed = 72;
 const bottomNavHeight = 56;
 
 export default function Dashboard({
@@ -196,6 +196,7 @@ export default function Dashboard({
   const navItems = [
     {
       id: 'members',
+      group: 'club',
       label: t('pages.dashboard.pageNames.members'),
       shortLabel: t('pages.dashboard.pageNames.membersShort'),
       icon: <PeopleIcon />,
@@ -203,6 +204,7 @@ export default function Dashboard({
     },
     {
       id: 'calendar',
+      group: 'club',
       label: t('pages.dashboard.pageNames.calendar'),
       shortLabel: t('pages.dashboard.pageNames.calendarShort'),
       icon: <CalendarMonthIcon />,
@@ -210,6 +212,7 @@ export default function Dashboard({
     },
     {
       id: 'mail',
+      group: 'club',
       label: t('pages.dashboard.pageNames.broadcastEmail'),
       shortLabel: t('pages.dashboard.pageNames.broadcastEmailShort'),
       icon: <EmailIcon />,
@@ -217,6 +220,7 @@ export default function Dashboard({
     },
     {
       id: 'sepa',
+      group: 'finance',
       label: t('pages.dashboard.pageNames.sepa'),
       shortLabel: t('pages.dashboard.pageNames.sepaShort'),
       icon: <AccountBalanceIcon />,
@@ -224,6 +228,7 @@ export default function Dashboard({
     },
     {
       id: 'income',
+      group: 'finance',
       label: t('pages.dashboard.pageNames.income'),
       shortLabel: t('pages.dashboard.pageNames.incomeShort'),
       icon: <EuroIcon />,
@@ -231,6 +236,7 @@ export default function Dashboard({
     },
     {
       id: 'receipts',
+      group: 'finance',
       label: t('pages.dashboard.pageNames.receipts'),
       shortLabel: t('pages.dashboard.pageNames.receiptsShort'),
       icon: <ReceiptLongIcon />,
@@ -238,6 +244,7 @@ export default function Dashboard({
     },
     {
       id: 'finance-analytics',
+      group: 'finance',
       label: t('pages.dashboard.pageNames.financeAnalytics'),
       shortLabel: t('pages.dashboard.pageNames.financeAnalyticsShort'),
       icon: <QueryStatsIcon />,
@@ -367,8 +374,11 @@ export default function Dashboard({
           '& .MuiDrawer-paper': {
             width: isMobile ? drawerWidthExpanded : drawerWidth,
             boxSizing: 'border-box',
-            borderRight: isMobile ? undefined : '1px solid',
-            borderColor: 'divider',
+            bgcolor: 'sidebar.background',
+            color: 'sidebar.text',
+            border: 'none',
+            borderRight: '1px solid',
+            borderColor: 'sidebar.border',
             overflowX: 'hidden',
             transition: theme.transitions.create('width', {
               easing: theme.transitions.easing.sharp,
@@ -481,8 +491,9 @@ export default function Dashboard({
             paddingBottom: 'env(safe-area-inset-bottom, 0px)',
             boxSizing: 'border-box',
             zIndex: theme.zIndex.appBar,
+            bgcolor: 'sidebar.background',
             borderTop: '1px solid',
-            borderColor: 'divider',
+            borderColor: 'sidebar.border',
           }}
         >
           {bottomNavItems.map((item) => (
@@ -494,6 +505,19 @@ export default function Dashboard({
               sx={{
                 minWidth: 0,
                 px: 0.5,
+                color: 'sidebar.muted',
+                '&.Mui-selected': { color: 'sidebar.strong' },
+                '& .MuiSvgIcon-root': {
+                  fontSize: 22,
+                  boxSizing: 'content-box',
+                  px: 1.75,
+                  py: 0.375,
+                  borderRadius: 4,
+                },
+                '&.Mui-selected .MuiSvgIcon-root': {
+                  bgcolor: 'sidebar.activeBackground',
+                  color: 'sidebar.activeIcon',
+                },
                 '& .MuiBottomNavigationAction-label, & .MuiBottomNavigationAction-label.Mui-selected':
                   {
                     fontSize: '0.6875rem',

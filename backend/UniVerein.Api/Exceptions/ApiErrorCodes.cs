@@ -15,4 +15,5 @@ public static class ApiErrorCodes
     public const string MAIL_CONNECTION_FAILED = "MAIL_CONNECTION_FAILED";
     public const string MAIL_AUTH_FAILED = "MAIL_AUTH_FAILED";
     public const string MAIL_SEND_FAILED = "MAIL_SEND_FAILED";
+    public const string ACCOUNT_LINK_INVALID = "ACCOUNT_LINK_INVALID";
 }

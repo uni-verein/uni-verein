@@ -22,10 +22,10 @@ public class RequiresFeatureAttribute : Attribute, IAsyncResourceFilter
         IFeatureGate gate = context.HttpContext.RequestServices.GetRequiredService<IFeatureGate>();
         switch (gate.GetState(Feature))
         {
-            case FeatureState.Available:
+            case FeatureState.AVAILABLE:
                 await next();
                 return;
-            case FeatureState.DisabledInDemo:
+            case FeatureState.DISABLED_IN_DEMO:
                 context.Result = DisabledInDemoAttribute.CreateForbiddenResult();
                 return;
             default:

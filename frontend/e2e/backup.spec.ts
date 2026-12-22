@@ -134,7 +134,7 @@ test.describe('Backup page', () => {
         await openDashboard(page, tc.get().token);
         await page.setViewportSize({ width: 1280, height: 800 });
 
-        expect(capabilities[0]).toContain('backup');
+        expect(capabilities[0]).toContain('BACKUP');
         await expect(page.getByRole('button', { name: 'Backup', exact: true })).toBeVisible();
       });
 
@@ -148,7 +148,7 @@ test.describe('Backup page', () => {
             response,
             json: {
               ...config,
-              capabilities: config.capabilities.filter((c: string) => c !== 'backup'),
+              capabilities: config.capabilities.filter((c: string) => c !== 'BACKUP'),
             },
           });
         });

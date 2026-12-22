@@ -23,13 +23,16 @@ public class UniVereinPasswordHasher : IPasswordHasher<UserEntity>
 
     private const string Prefix = "$argon2id$";
     private const int Version = 19;
-    private const int MemorySize = 65536;
-    private const int Iterations = 5;
-    private const int Parallelism = 2;
+    private const int DefaultMemorySize = 65536;
+    private const int DefaultIterations = 5;
+    private const int DefaultParallelism = 2;
     private const int SaltLength = 16;
     private const int HashLength = 32;
     private const int LegacyLength = SaltLength + HashLength;
 
+    private readonly int _memorySize;
+    private readonly int _iterations;
+    private readonly int _parallelism;
     private readonly SemaphoreSlim _concurrency;
     private readonly TimeSpan _queueTimeout;
     private readonly Lazy<string> _dummyHash;
@@ -38,6 +41,9 @@ public class UniVereinPasswordHasher : IPasswordHasher<UserEntity>
     {
         int limit = configuration.GetValue("Security:PasswordHashing:MaxConcurrency", DefaultMaxConcurrency);
         int timeoutSeconds = configuration.GetValue("Security:PasswordHashing:QueueTimeoutSeconds", DefaultQueueTimeoutSeconds);
+        _memorySize = Math.Clamp(configuration.GetValue("Security:PasswordHashing:MemorySizeKiB", DefaultMemorySize), 8, MaxStoredMemory);
+        _iterations = Math.Clamp(configuration.GetValue("Security:PasswordHashing:Iterations", DefaultIterations), 1, MaxStoredIterations);
+        _parallelism = Math.Clamp(configuration.GetValue("Security:PasswordHashing:Parallelism", DefaultParallelism), 1, MaxStoredParallelism);
         _concurrency = new SemaphoreSlim(Math.Clamp(limit, 1, 64));
         _queueTimeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 60));
         _dummyHash = new Lazy<string>(() => HashPassword(new UserEntity(), Guid.NewGuid().ToString()),
@@ -54,10 +60,10 @@ public class UniVereinPasswordHasher : IPasswordHasher<UserEntity>
         ArgumentException.ThrowIfNullOrEmpty(password);
 
         byte[] salt = RandomNumberGenerator.GetBytes(SaltLength);
-        byte[] hash = ComputeHash(password, salt, MemorySize, Iterations, Parallelism, HashLength);
+        byte[] hash = ComputeHash(password, salt, _memorySize, _iterations, _parallelism, HashLength);
 
         return string.Create(CultureInfo.InvariantCulture,
-            $"{Prefix}v={Version}$m={MemorySize},t={Iterations},p={Parallelism}${Convert.ToBase64String(salt).TrimEnd('=')}${Convert.ToBase64String(hash).TrimEnd('=')}");
+            $"{Prefix}v={Version}$m={_memorySize},t={_iterations},p={_parallelism}${Convert.ToBase64String(salt).TrimEnd('=')}${Convert.ToBase64String(hash).TrimEnd('=')}");
     }
 
     public PasswordVerificationResult VerifyHashedPassword(UserEntity user, string hashedPassword, string providedPassword)
@@ -88,7 +94,7 @@ public class UniVereinPasswordHasher : IPasswordHasher<UserEntity>
         if (stored.Length != LegacyLength)
             return PasswordVerificationResult.Failed;
 
-        byte[] hash = ComputeHash(providedPassword, stored[..SaltLength], MemorySize, Iterations, Parallelism, HashLength);
+        byte[] hash = ComputeHash(providedPassword, stored[..SaltLength], DefaultMemorySize, DefaultIterations, DefaultParallelism, HashLength);
         return CryptographicOperations.FixedTimeEquals(stored.AsSpan(SaltLength), hash)
             ? PasswordVerificationResult.SuccessRehashNeeded
             : PasswordVerificationResult.Failed;
@@ -118,7 +124,7 @@ public class UniVereinPasswordHasher : IPasswordHasher<UserEntity>
         if (!CryptographicOperations.FixedTimeEquals(stored, hash))
             return PasswordVerificationResult.Failed;
 
-        bool current = memory == MemorySize && iterations == Iterations && parallelism == Parallelism &&
+        bool current = memory == _memorySize && iterations == _iterations && parallelism == _parallelism &&
                        salt.Length == SaltLength && stored.Length == HashLength;
         return current ? PasswordVerificationResult.Success : PasswordVerificationResult.SuccessRehashNeeded;
     }

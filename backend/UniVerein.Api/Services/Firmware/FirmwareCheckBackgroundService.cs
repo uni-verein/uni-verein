@@ -24,7 +24,7 @@ namespace UniVerein.Api.Services.Firmware
 
         protected override async Task ExecuteAsync(CancellationToken cancellationToken)
         {
-            if (!_featureGate.IsAvailable(Feature.VersionCheck))
+            if (!_featureGate.IsAvailable(Feature.VERSION_CHECK))
                 return;
 
             using PeriodicTimer timer = new(_interval);

@@ -2,8 +2,8 @@ import { test, expect, Page } from '@playwright/test';
 import { authenticate, BackendClient, APP_BASE } from './BackendClient';
 import { Role } from '../src/types';
 
-// Matches the `background.default` values configured in src/App.tsx for each palette mode.
-const LIGHT_BODY_BG = 'rgb(248, 250, 252)';
+// Matches the `background.default` values configured in src/theme/createAppTheme.ts for each palette mode.
+const LIGHT_BODY_BG = 'rgb(243, 245, 250)';
 const DARK_BODY_BG = 'rgb(18, 18, 18)';
 
 const backend = new BackendClient();

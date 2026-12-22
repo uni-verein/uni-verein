@@ -55,9 +55,9 @@ test.describe('Member category config page', () => {
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
     await expect(
-      page.getByRole('button', { name: 'Mitgliederkategorien verwalten', exact: true }),
+      page.getByRole('button', { name: 'Mitgliederkategorien', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Mitgliederkategorien verwalten', exact: true }).click();
+    await page.getByRole('button', { name: 'Mitgliederkategorien', exact: true }).click();
     await expect(
       page.getByRole('heading', { name: 'Mitgliederkategorien verwalten' }),
     ).toBeVisible();
@@ -81,7 +81,7 @@ test.describe('Member category config page', () => {
     await openDashboard(page, tc.get().token);
     await backend.deleteTestMemberCategory();
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await page.getByRole('button', { name: 'Mitgliederkategorien verwalten', exact: true }).click();
+    await page.getByRole('button', { name: 'Mitgliederkategorien', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Neue Mitgliederkategorie' })).toBeVisible();
     await page.getByRole('button', { name: 'Neue Mitgliederkategorie' }).click();
     await expect(page.getByRole('heading', { name: 'Neue Mitgliederkategorie' })).toBeVisible();
@@ -123,7 +123,7 @@ test.describe('Member category config page', () => {
     const category = await backend.createTestMemberCategory();
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await page.getByRole('button', { name: 'Mitgliederkategorien verwalten', exact: true }).click();
+    await page.getByRole('button', { name: 'Mitgliederkategorien', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Neue Mitgliederkategorie' })).toBeVisible();
     await page.getByRole('button', { name: 'Neue Mitgliederkategorie' }).click();
     await page.getByRole('textbox', { name: 'Name' }).fill(category);
@@ -155,7 +155,7 @@ test.describe('Member category config page', () => {
     const testValue = 'main';
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await page.getByRole('button', { name: 'Mitgliederkategorien verwalten', exact: true }).click();
+    await page.getByRole('button', { name: 'Mitgliederkategorien', exact: true }).click();
     await page
       .getByRole('row', { name: `${category} ${category.toUpperCase()}` })
       .getByLabel('Bearbeiten')

@@ -21,7 +21,7 @@ namespace UniVerein.Api.Controllers;
 [ApiController]
 [Route("backup")]
 [EnableCors("AllowFrontend")]
-[RequiresFeature(Feature.Backup)]
+[RequiresFeature(Feature.BACKUP)]
 public class BackupController : ControllerBase
 {
     // Must match client_max_body_size for /api/backup/restore in nginx.conf.

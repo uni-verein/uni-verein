@@ -11,9 +11,11 @@ using UniVerein.Api.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UniVerein.Api.Services;
+using UniVerein.Api.Services.Accounts;
 using UniVerein.Api.Services.LoginNotification;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
+using UniVerein.DAL.Entities.Enums;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -41,11 +43,12 @@ public class AuthController : ControllerBase
     private readonly DeviceTrackingService _devices;
     private readonly LoginNotificationQueue _loginNotifications;
     private readonly TimeProvider _timeProvider;
+    private readonly IPublicBaseUrlResolver _baseUrl;
 
     public AuthController(TenantRepository repo, UserManager<UserEntity> users, SignInManager<UserEntity> signIn,
         UserAccountService accounts, UniVereinPasswordHasher hasher, JwtService jwt, LoginAttemptTracker loginAttempts,
         TwoFactorService twoFactor, AccountLockoutTracker accountLockout, DeviceTrackingService devices,
-        LoginNotificationQueue loginNotifications, TimeProvider timeProvider)
+        LoginNotificationQueue loginNotifications, TimeProvider timeProvider, IPublicBaseUrlResolver baseUrl)
     {
         _repo = repo;
         _users = users;
@@ -59,6 +62,7 @@ public class AuthController : ControllerBase
         _devices = devices;
         _loginNotifications = loginNotifications;
         _timeProvider = timeProvider;
+        _baseUrl = baseUrl;
     }
 
     [AllowAnonymous]
@@ -156,7 +160,7 @@ public class AuthController : ControllerBase
 
         string trackerSubject = user.Id.ToString();
         bool isCodeGuess = TwoFactorService.IsTotpFormat(request.Code);
-        TimeSpan? addressLock = _loginAttempts.GetRemainingLockout(trackerSubject, clientIp, LoginAttemptScope.TwoFactorLogin);
+        TimeSpan? addressLock = _loginAttempts.GetRemainingLockout(trackerSubject, clientIp, LoginAttemptScope.TWO_FACTOR_LOGIN);
         if (addressLock.HasValue)
         {
             TimeSpan? accountLock = isCodeGuess ? _accountLockout.GetRemainingLockout(user.Id) : null;
@@ -172,7 +176,7 @@ public class AuthController : ControllerBase
         {
             if (!(await _users.RedeemTwoFactorRecoveryCodeAsync(user, request.Code ?? string.Empty)).Succeeded)
             {
-                _loginAttempts.RegisterFailure(trackerSubject, clientIp, LoginAttemptScope.TwoFactorLogin);
+                _loginAttempts.RegisterFailure(trackerSubject, clientIp, LoginAttemptScope.TWO_FACTOR_LOGIN);
                 Log.Warning("AuthController: LoginTwoFactorAsync -> Wrong code for user {UserId}.", user.Id);
                 if (startedBlock.HasValue)
                     Log.Warning("AuthController: LoginTwoFactorAsync -> Two-factor login of user {UserId} blocked for {BlockSeconds} seconds after repeated wrong codes.",
@@ -184,7 +188,7 @@ public class AuthController : ControllerBase
             Log.Information("AuthController: LoginTwoFactorAsync -> User {UserId} used a recovery code.", user.Id);
         }
 
-        _loginAttempts.Reset(trackerSubject, clientIp, LoginAttemptScope.TwoFactorLogin);
+        _loginAttempts.Reset(trackerSubject, clientIp, LoginAttemptScope.TWO_FACTOR_LOGIN);
         _accountLockout.Reset(user.Id);
         return await CompleteLoginAsync(user);
     }
@@ -241,11 +245,33 @@ public class AuthController : ControllerBase
         Log.Information("AuthController: LoginAsync -> User {UserId} logged in with role {Role}.", user.Id, user.Role);
         await _devices.RegisterAsync(user.Id, HttpContext);
         string token = await _jwt.IssueSessionAsync(HttpContext, user);
+        await RememberPublicBaseUrlAsync(user);
 
         return Ok(new LoginApiResult
         {
             Token = token,
         });
+    }
+
+    private async Task RememberPublicBaseUrlAsync(UserEntity user)
+    {
+        if (user.Role != UserRole.ADMIN)
+            return;
+
+        try
+        {
+            WebPageConfigEntity? config = await _repo.Query<WebPageConfigEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
+            if (config == null || !string.IsNullOrWhiteSpace(config.PublicBaseUrl))
+                return;
+
+            _baseUrl.CaptureIfMissing(config, Request);
+            _repo.Update(config);
+            await _repo.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning("AuthController: RememberPublicBaseUrlAsync -> The public base URL could not be stored ({ExceptionType}).", ex.GetType().Name);
+        }
     }
 
     [Authorize]

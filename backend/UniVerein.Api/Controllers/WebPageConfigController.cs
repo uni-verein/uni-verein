@@ -15,6 +15,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using UniVerein.Api.Models.Enums;
+using UniVerein.Api.Services;
+using UniVerein.Api.Services.Accounts;
 
 namespace UniVerein.Api.Controllers;
 
@@ -25,9 +27,11 @@ public class WebPageConfigController : ControllerBase
     private readonly TenantRepository _repo;
     private readonly IEditionInfo _edition;
     private readonly IFeatureGate _featureGate;
+    private readonly IPublicBaseUrlResolver _baseUrl;
 
-    public WebPageConfigController(TenantRepository repo, IEditionInfo edition, IFeatureGate featureGate)
+    public WebPageConfigController(TenantRepository repo, IEditionInfo edition, IFeatureGate featureGate, IPublicBaseUrlResolver baseUrl)
     {
+        _baseUrl = baseUrl;
         _repo = repo;
         _edition = edition;
         _featureGate = featureGate;
@@ -43,16 +47,7 @@ public class WebPageConfigController : ControllerBase
                 errorMessage: "Web page config not found.",
                 moreInfo: "Web page config not found. Web page config not configured."));
 
-        WebPageConfigResult result = new()
-        {
-            Id = webPageConfig.Id,
-            PageName = webPageConfig.PageName,
-            Logo = webPageConfig.Logo,
-            Demo = _edition.Edition == Edition.Demo,
-            Capabilities = _featureGate.GetCapabilities()
-        };
-
-        return Ok(result);
+        return Ok(ToResult(webPageConfig));
     }
 
     [Authorize(Roles = nameof(UserRole.ADMIN))]
@@ -78,6 +73,8 @@ public class WebPageConfigController : ControllerBase
             _repo.Update(webPageConfig);
         }
 
+        _baseUrl.CaptureIfMissing(webPageConfig, Request);
+
         try
         {
             await _repo.SaveChangesAsync();
@@ -93,14 +90,55 @@ public class WebPageConfigController : ControllerBase
 
         Log.Information("WebPageConfigController: UpdateAsync -> Web page config {ConfigId} updated by {ActorId}.",
             webPageConfig.Id, HttpContext.GetActorId());
-        return Ok(new WebPageConfigResult()
+        return Ok(ToResult(webPageConfig));
+    }
+
+    [Authorize(Roles = nameof(UserRole.ADMIN))]
+    [HttpPut("appearance")]
+    public async Task<ActionResult<WebPageConfigResult>> UpdateAppearanceAsync([FromBody] AppearanceRequest request)
+    {
+        if ((request.PrimaryColor != null && !AppearanceLimits.IsHexColor(request.PrimaryColor))
+            || (request.SidebarColor != null && !AppearanceLimits.IsHexColor(request.SidebarColor)))
+            return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
+                moreInfo: "Colors must be written as #rrggbb."));
+
+        if (request.PrimaryColor != null && !ColorContrast.WhiteTextIsReadableOn(request.PrimaryColor))
+            return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
+                moreInfo: "The main color is too light for white text. White text on it needs a contrast of at least 4.5:1."));
+
+        if (request.SidebarColor != null && !ColorContrast.MenuTextIsReadableOn(request.SidebarColor))
+            return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
+                moreInfo: "The sidebar color is a mid tone where neither light nor dark menu text reaches a contrast of 4.5:1."));
+
+        WebPageConfigEntity? webPageConfig = await _repo.Query<WebPageConfigEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
+        if (webPageConfig == null)
+            return UnprocessableEntity(new ApiResults.ErrorResults.UnprocessableEntityResult(
+                errorCode: ApiErrorCodes.UNPROCESSABLE_ENTITY,
+                errorMessage: "Club name required.",
+                moreInfo: "The appearance can only be saved after the web page settings (club name) have been saved."));
+
+        webPageConfig.PrimaryColor = request.PrimaryColor?.ToLowerInvariant();
+        webPageConfig.SidebarColor = request.SidebarColor?.ToLowerInvariant();
+        _repo.Update(webPageConfig);
+        await _repo.SaveChangesAsync();
+
+        Log.Information("WebPageConfigController: UpdateAppearanceAsync -> Appearance of web page config {ConfigId} updated by {ActorId}.",
+            webPageConfig.Id, HttpContext.GetActorId());
+        return Ok(ToResult(webPageConfig));
+    }
+
+    private WebPageConfigResult ToResult(WebPageConfigEntity webPageConfig)
+    {
+        return new WebPageConfigResult()
         {
             Id = webPageConfig.Id,
             PageName = webPageConfig.PageName,
             Logo = webPageConfig.Logo,
-            Demo = _edition.Edition == Edition.Demo,
+            PrimaryColor = webPageConfig.PrimaryColor,
+            SidebarColor = webPageConfig.SidebarColor,
+            Demo = _edition.Edition == Edition.DEMO,
             Capabilities = _featureGate.GetCapabilities()
-        });
+        };
     }
 
     [Authorize(Roles = nameof(UserRole.ADMIN))]
@@ -117,6 +155,8 @@ public class WebPageConfigController : ControllerBase
         if (enrollSettings != null)
             enrollSettings.SelfEnrollmentEnabled = false;
 
+        webPageConfig.PrimaryColor = null;
+        webPageConfig.SidebarColor = null;
         _repo.Remove(webPageConfig);
         await _repo.SaveChangesAsync();
         Log.Information("WebPageConfigController: DeleteAsync -> Web page config {ConfigId} deleted by {ActorId}.", id, HttpContext.GetActorId());

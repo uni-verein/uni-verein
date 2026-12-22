@@ -48,7 +48,7 @@ public class DataAccessArchitectureTests
     }
 
     [Fact]
-    public void OnlyTenantsAndFirmwareVersionsAreGlobal()
+    public void OnlyTenantsFirmwareVersionsAndTheKeyRingAreGlobal()
     {
         List<string> globalEntities = DalAssembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IGlobalEntity).IsAssignableFrom(t))
@@ -56,7 +56,7 @@ public class DataAccessArchitectureTests
             .Order()
             .ToList();
 
-        globalEntities.ShouldBe([nameof(FirmwareVersionEntity), nameof(TenantEntity)]);
+        globalEntities.ShouldBe([nameof(DataProtectionKeyEntity), nameof(FirmwareVersionEntity), nameof(TenantEntity)]);
         typeof(ITenantEntity).IsAssignableFrom(typeof(FirmwareVersionNotificationEntity)).ShouldBeTrue();
     }
 

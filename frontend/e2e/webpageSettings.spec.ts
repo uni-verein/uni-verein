@@ -87,7 +87,10 @@ test.describe('Web page – Configure', () => {
     await expect(
       page.getByRole('alert').filter({ hasText: 'Speichern erfolgreich.' }),
     ).toBeVisible();
-    await expect(page.getByText('Test page 2')).toBeVisible({ timeout: 1000 });
+    // The name also exists in the (hidden) appearance preview tab, so only match the visible one.
+    await expect(page.getByText('Test page 2').filter({ visible: true })).toBeVisible({
+      timeout: 1000,
+    });
     await expect(page.getByRole('button', { name: 'Zurücksetzen' })).toBeVisible();
     await backend.deleteWebPageSettings();
   });

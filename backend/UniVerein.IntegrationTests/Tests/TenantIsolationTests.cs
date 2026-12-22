@@ -46,7 +46,7 @@ public class TenantIsolationTests : IntegrationTestBase
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        _managed = Factory.WithEdition(Edition.Managed, _hosts);
+        _managed = Factory.WithEdition(Edition.MANAGED, _hosts);
         _a = await CreateTenantAsync(HostA, "Club A", PasswordA);
         _b = await CreateTenantAsync(HostB, "Club B", PasswordB);
     }

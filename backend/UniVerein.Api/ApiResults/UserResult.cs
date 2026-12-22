@@ -20,4 +20,7 @@ public class UserResult
 
     [JsonPropertyName("twoFactorEnabled")]
     public bool TwoFactorEnabled { get; set; }
+
+    [JsonPropertyName("invitation")]
+    public UserInvitationResult? Invitation { get; set; }
 }

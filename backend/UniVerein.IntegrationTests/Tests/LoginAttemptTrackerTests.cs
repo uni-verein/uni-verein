@@ -30,10 +30,10 @@ public class LoginAttemptTrackerTests
     }
 
     [Theory]
-    [InlineData(LoginAttemptScope.TwoFactorLogin)]
-    [InlineData(LoginAttemptScope.TwoFactorSetup)]
-    [InlineData(LoginAttemptScope.TwoFactorEnable)]
-    [InlineData(LoginAttemptScope.TwoFactorDisable)]
+    [InlineData(LoginAttemptScope.TWO_FACTOR_LOGIN)]
+    [InlineData(LoginAttemptScope.TWO_FACTOR_SETUP)]
+    [InlineData(LoginAttemptScope.TWO_FACTOR_ENABLE)]
+    [InlineData(LoginAttemptScope.TWO_FACTOR_DISABLE)]
     public void GetRemainingLockout_FailuresInOneScope_DoNotLockOtherScopesOfTheSameName(LoginAttemptScope scope)
     {
         // Arrange
@@ -54,13 +54,13 @@ public class LoginAttemptTrackerTests
     {
         // Arrange
         for (int i = 0; i < 3; i++)
-            _tracker.RegisterFailure("admin", "203.0.113.1", LoginAttemptScope.TwoFactorDisable);
+            _tracker.RegisterFailure("admin", "203.0.113.1", LoginAttemptScope.TWO_FACTOR_DISABLE);
 
         // Act
         _tracker.Reset("admin", "203.0.113.1");
 
         // Assert
-        _tracker.GetRemainingLockout("admin", "203.0.113.1", LoginAttemptScope.TwoFactorDisable).ShouldNotBeNull();
+        _tracker.GetRemainingLockout("admin", "203.0.113.1", LoginAttemptScope.TWO_FACTOR_DISABLE).ShouldNotBeNull();
     }
 
     [Fact]
