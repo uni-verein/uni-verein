@@ -232,10 +232,10 @@ test.describe('Dashboard – Sidebar-Texte and Navigation', () => {
       for (const label of [
         'Nutzerverwaltung',
         'Email konfigurieren',
-        'Externe Links konfigurieren',
-        'Beitragstarifverwaltung',
-        'Mitgliederkategorien verwalten',
-        'Bankverbindung konfigurieren',
+        'Externe Links',
+        'Beitragstarife',
+        'Mitgliederkategorien',
+        'Bankverbindung',
         'Webseiteneinstellungen',
       ]) {
         await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible();
@@ -255,10 +255,10 @@ test.describe('Dashboard – Sidebar-Texte and Navigation', () => {
     const subPages = [
       { label: 'Nutzerverwaltung' },
       { label: 'Email konfigurieren' },
-      { label: 'Externe Links konfigurieren' },
-      { label: 'Beitragstarifverwaltung' },
-      { label: 'Mitgliederkategorien verwalten' },
-      { label: 'Bankverbindung konfigurieren' },
+      { label: 'Externe Links' },
+      { label: 'Beitragstarife' },
+      { label: 'Mitgliederkategorien' },
+      { label: 'Bankverbindung' },
       { label: 'Webseiteneinstellungen' },
     ];
 
@@ -296,20 +296,16 @@ test.describe('Dashboard – Sidebar-Texte and Navigation', () => {
       await openDashboard(page, tc.get().token);
       await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
 
-      for (const label of [
-        'Beitragstarifverwaltung',
-        'Einnahmekategorien verwalten',
-        'Belegkategorien verwalten',
-      ]) {
+      for (const label of ['Beitragstarife', 'Einnahmekategorien', 'Belegkategorien']) {
         await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible();
       }
       for (const label of [
         'Nutzerverwaltung',
         'Email konfigurieren',
-        'Externe Links konfigurieren',
-        'Mitgliederkategorien verwalten',
-        'Kalenderkategorien verwalten',
-        'Bankverbindung konfigurieren',
+        'Externe Links',
+        'Mitgliederkategorien',
+        'Kalenderkategorien',
+        'Bankverbindung',
         'Webseiteneinstellungen',
       ]) {
         await expect(page.getByRole('button', { name: label, exact: true })).not.toBeVisible();

@@ -2,7 +2,7 @@ namespace UniVerein.Api.Models.Enums;
 
 public enum FeatureState
 {
-    Available,
-    DisabledInDemo,
-    Unavailable
+    AVAILABLE,
+    DISABLED_IN_DEMO,
+    UNAVAILABLE
 }

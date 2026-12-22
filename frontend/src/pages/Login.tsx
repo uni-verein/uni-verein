@@ -10,16 +10,24 @@ import {
   InputAdornment,
   IconButton,
   Alert,
+  useMediaQuery,
   useTheme,
 } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import WifiOffIcon from '@mui/icons-material/WifiOff';
-import { login, loginTwoFactor } from '../api';
+import { fetchPasswordResetAvailable, login, loginTwoFactor } from '../api';
 import { useTranslation } from 'react-i18next';
 import { usePageConfig } from '../hooks/usePageConfig';
-import { DemoDialog } from '../components/dialogs/DemoDialog';
+import { LanguageToggle } from '../components/LanguageToggle';
+import { DemoNotice } from '../components/demo/DemoNotice';
+import { DemoStepHeading } from '../components/demo/DemoStepHeading';
+import { DemoRolePicker } from '../components/demo/DemoRolePicker';
+import { DemoPrefilledHint } from '../components/demo/DemoPrefilledHint';
+import { DemoMailHint } from '../components/demo/DemoMailHint';
+import { DEMO_ROLES } from '../components/demo/demoRoles';
+import type { DemoRole } from '../components/demo/DemoRole';
 
 export default function Login({
   onLogin,
@@ -30,8 +38,17 @@ export default function Login({
 }) {
   const { config, serverReachable } = usePageConfig();
   const theme = useTheme();
-  const [user, setUser] = useState('');
-  const [pass, setPass] = useState('');
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
+  const [demoRoleId, setDemoRoleId] = useState<DemoRole['id'] | null | undefined>(undefined);
+  const [userInput, setUserInput] = useState<string | null>(null);
+  const [passInput, setPassInput] = useState<string | null>(null);
+  const demoRole = demo
+    ? demoRoleId === undefined
+      ? DEMO_ROLES[0]
+      : (DEMO_ROLES.find((role) => role.id === demoRoleId) ?? null)
+    : null;
+  const user = userInput ?? demoRole?.username ?? '';
+  const pass = passInput ?? demoRole?.password ?? '';
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -40,9 +57,40 @@ export default function Login({
   const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [recoveryAllowed, setRecoveryAllowed] = useState(false);
+  const [resetAvailable, setResetAvailable] = useState(false);
   const { t } = useTranslation();
 
   const isOffline = !browserOnline || !serverReachable;
+
+  const setUser = (value: string) => {
+    setPassInput(pass);
+    setUserInput(value);
+    setDemoRoleId(null);
+  };
+
+  const setPass = (value: string) => {
+    setUserInput(user);
+    setPassInput(value);
+    setDemoRoleId(null);
+  };
+
+  const selectDemoRole = (role: DemoRole) => {
+    setDemoRoleId(role.id);
+    setUserInput(null);
+    setPassInput(null);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchPasswordResetAvailable()
+      .then((available) => {
+        if (!cancelled) setResetAvailable(available);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const handleOnline = () => setBrowserOnline(true);
@@ -157,12 +205,19 @@ export default function Login({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background:
-          theme.palette.mode === 'dark'
-            ? 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)'
-            : 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
+        background: theme.palette.brand.authBackground,
       }}
     >
+      <Box
+        sx={{
+          position: 'fixed',
+          top: 16,
+          right: 16,
+          zIndex: (th) => th.zIndex.modal + 1,
+        }}
+      >
+        <LanguageToggle isMobile={isMobile} floating />
+      </Box>
       <Container maxWidth="xs">
         <Paper
           elevation={6}
@@ -264,57 +319,81 @@ export default function Login({
               </Button>
             </Box>
           ) : (
-            <Box component="form" onSubmit={submit} sx={{ width: '100%' }}>
-              <TextField
-                margin="normal"
-                required
-                fullWidth
-                label={t('pages.login.username')}
-                autoFocus
-                value={user}
-                onChange={(e) => setUser(e.target.value)}
-                variant="outlined"
-              />
-              <TextField
-                margin="normal"
-                required
-                fullWidth
-                label={t('pages.login.password')}
-                type={showPassword ? 'text' : 'password'}
-                value={pass}
-                onChange={(e) => setPass(e.target.value)}
-                slotProps={{
-                  input: {
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton onClick={() => setShowPassword(!showPassword)} edge="end">
-                          {showPassword ? <VisibilityOff /> : <Visibility />}
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-              />
-              <Button
-                type="submit"
-                fullWidth
-                variant="contained"
-                size="large"
-                disabled={loading}
-                sx={{
-                  mt: 4,
-                  mb: 2,
-                  py: 1.5,
-                  borderRadius: 2,
-                  textTransform: 'none',
-                  fontSize: '1rem',
-                  fontWeight: 600,
-                }}
-              >
-                {loading ? t('pages.login.loading') : t('pages.login.login')}
-              </Button>
-              {demo && <DemoDialog />}
-            </Box>
+            <>
+              {demo && (
+                <>
+                  <DemoNotice />
+                  <DemoStepHeading step={1} label={t('pages.login.demo.step1')} />
+                  <DemoRolePicker selectedId={demoRole?.id ?? null} onSelect={selectDemoRole} />
+                  <Box sx={{ mt: 3, width: '100%' }}>
+                    <DemoStepHeading step={2} label={t('pages.login.demo.step2')} />
+                  </Box>
+                  {demoRole && <DemoPrefilledHint />}
+                </>
+              )}
+              <Box component="form" onSubmit={submit} sx={{ width: '100%' }}>
+                <TextField
+                  margin="normal"
+                  required
+                  fullWidth
+                  label={t('pages.login.username')}
+                  autoFocus={!demo}
+                  value={user}
+                  onChange={(e) => setUser(e.target.value)}
+                  variant="outlined"
+                />
+                <TextField
+                  margin="normal"
+                  required
+                  fullWidth
+                  label={t('pages.login.password')}
+                  type={showPassword ? 'text' : 'password'}
+                  value={pass}
+                  onChange={(e) => setPass(e.target.value)}
+                  slotProps={{
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton onClick={() => setShowPassword(!showPassword)} edge="end">
+                            {showPassword ? <VisibilityOff /> : <Visibility />}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+                <Button
+                  type="submit"
+                  fullWidth
+                  variant="contained"
+                  size="large"
+                  disabled={loading}
+                  sx={{
+                    mt: 4,
+                    mb: 2,
+                    py: 1.5,
+                    borderRadius: 2,
+                    textTransform: 'none',
+                    fontSize: '1rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  {loading
+                    ? t('pages.login.loading')
+                    : demoRole
+                      ? t('pages.login.demo.loginAs', {
+                          role: t(`pages.login.demo.roles.${demoRole.id}.name`),
+                        })
+                      : t('pages.login.login')}
+                </Button>
+                {resetAvailable && (
+                  <Button fullWidth href="/forgot-password" sx={{ textTransform: 'none', mb: 1 }}>
+                    {t('pages.login.forgotPassword')}
+                  </Button>
+                )}
+              </Box>
+              {demo && <DemoMailHint />}
+            </>
           )}
         </Paper>
         <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 4 }}>

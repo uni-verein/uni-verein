@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Mail;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using UniVerein.Api.ApiRequests;
@@ -10,6 +11,7 @@ using UniVerein.Api.Extensions;
 using UniVerein.Api.Security;
 using UniVerein.Api.Models.Enums;
 using UniVerein.Api.Services;
+using UniVerein.Api.Services.Accounts;
 using Microsoft.AspNetCore.Mvc;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
@@ -35,9 +37,10 @@ public class UsersController : ControllerBase
     private readonly TimeProvider _timeProvider;
     private readonly AuditService _auditService;
     private readonly JwtService _jwt;
+    private readonly UserInvitationService _invitations;
 
     public UsersController(TenantRepository repo, UserManager<UserEntity> users, UserAccountService accounts, CryptoService cryptoService,
-        TimeProvider timeProvider, AuditService auditService, JwtService jwt)
+        TimeProvider timeProvider, AuditService auditService, JwtService jwt, UserInvitationService invitations)
     {
         _repo = repo;
         _users = users;
@@ -46,6 +49,7 @@ public class UsersController : ControllerBase
         _timeProvider = timeProvider;
         _auditService = auditService;
         _jwt = jwt;
+        _invitations = invitations;
     }
 
     [Authorize(Roles = nameof(UserRole.ADMIN))]
@@ -53,7 +57,11 @@ public class UsersController : ControllerBase
     public async Task<ActionResult<List<UserResult>>> GetAllAsync()
     {
         List<UserEntity> users = await _repo.Query<UserEntity>().ToListAsync();
-        List<UserResult> result = users.Select(ToResult).ToList();
+        Dictionary<Guid, UserInvitationEntity> invitations = await _repo.Query<UserInvitationEntity>()
+            .ToDictionaryAsync(x => x.UserId);
+        List<UserResult> result = users
+            .Select(user => ToResult(user, invitations.GetValueOrDefault(user.Id)))
+            .ToList();
 
         return Ok(new UserResults()
         {
@@ -95,16 +103,19 @@ public class UsersController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<UserResult>> CreateAsync([FromBody] UserRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Username) || request.Username.Length > UniVereinUserValidator.MaxUserNameLength)
+        if (!request.Invite && (string.IsNullOrWhiteSpace(request.Username) || request.Username.Length > UniVereinUserValidator.MaxUserNameLength))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "Username length must be greater than 0 or less 51 characters."));
-        if (!UniVereinPasswordValidator.IsValid(request.Password))
+        if (!request.Invite && !UniVereinPasswordValidator.IsValid(request.Password))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: UniVereinPasswordValidator.Message));
         if (!string.IsNullOrWhiteSpace(request.Email) && request.Email.Length > UniVereinUserValidator.MaxEmailLength)
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
                 moreInfo: "Email length must be less 50 characters."));
 
-        (UserOperationResult created, UserEntity? user) = await _accounts.CreateAsync(request.Username, request.Email, request.Password, request.Role);
+        if (request.Invite)
+            return await InviteAsync(request);
+
+        (UserOperationResult created, UserEntity? user) = await _accounts.CreateAsync(request.Username!, request.Email, request.Password!, request.Role);
         if (!created.Succeeded)
             return ErrorFor(created);
 
@@ -116,6 +127,84 @@ public class UsersController : ControllerBase
         UserResult result = ToResult(user);
         result.TwoFactorEnabled = false;
         return Created("", result);
+    }
+
+    private async Task<ActionResult<UserResult>> InviteAsync(UserRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Email) || !MailAddress.TryCreate(request.Email.Trim(), out _))
+            return BadRequest(new ApiResults.ErrorResults.BadRequestResult(
+                moreInfo: "An invitation needs a valid email address."));
+
+        if (!await _invitations.IsAvailableAsync())
+            return UnprocessableEntity(new ApiResults.ErrorResults.UnprocessableEntityResult(
+                errorCode: ApiErrorCodes.UNPROCESSABLE_ENTITY,
+                errorMessage: "Mail settings required.",
+                moreInfo: "Invitations need working mail settings and a known public address of this installation."));
+
+        InvitationOutcome outcome = await _invitations.InviteAsync(request.Email.Trim(), request.Role);
+        if (!outcome.Result.Succeeded)
+            return ErrorFor(outcome.Result);
+
+        UserEntity user = outcome.User!;
+        await _auditService.LogAsync(AuditLogActions.CREATE, nameof(UserEntity),
+            new { UserId = user.Id, user.Username, user.Role, Invited = true });
+        Log.Information("UsersController: InviteAsync -> User {UserId} invited with role {Role} by {ActorId}, mail sent: {MailSent}.",
+            user.Id, user.Role, HttpContext.GetActorId(), outcome.MailSent);
+
+        return Created("", ToResult(user, outcome.Invitation));
+    }
+
+    [Authorize(Roles = nameof(UserRole.ADMIN))]
+    [HttpPost("{id}/invitation/resend")]
+    public async Task<ActionResult<UserResult>> ResendInvitationAsync([FromRoute] Guid id)
+    {
+        UserEntity? user = await _users.FindByIdAsync(id.ToString());
+        if (user == null)
+            return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
+                errorMessage: "User not found.",
+                moreInfo: $"User with ID {id} not found."));
+
+        if (!await _invitations.IsAvailableAsync())
+            return UnprocessableEntity(new ApiResults.ErrorResults.UnprocessableEntityResult(
+                errorCode: ApiErrorCodes.UNPROCESSABLE_ENTITY,
+                errorMessage: "Mail settings required.",
+                moreInfo: "Invitations need working mail settings and a known public address of this installation."));
+
+        InvitationOutcome? outcome = await _invitations.ResendAsync(user);
+        if (outcome == null)
+            return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
+                errorMessage: "Invitation not found.",
+                moreInfo: $"User with ID {id} has no open invitation."));
+
+        if (!outcome.Result.Succeeded)
+            return ErrorFor(outcome.Result);
+
+        await _auditService.LogAsync(AuditLogActions.UPDATE, nameof(UserEntity),
+            new { UserId = user.Id, user.Username, InvitationResent = true });
+        Log.Information("UsersController: ResendInvitationAsync -> Invitation of user {UserId} resent by {ActorId}, mail sent: {MailSent}.",
+            user.Id, HttpContext.GetActorId(), outcome.MailSent);
+
+        return Ok(ToResult(user, outcome.Invitation));
+    }
+
+    [Authorize(Roles = nameof(UserRole.ADMIN))]
+    [HttpDelete("{id}/invitation")]
+    public async Task<IActionResult> RevokeInvitationAsync([FromRoute] Guid id)
+    {
+        UserEntity? user = await _users.FindByIdAsync(id.ToString());
+        UserOperationResult? revoked = user == null ? null : await _invitations.RevokeAsync(user);
+        if (user == null || revoked == null)
+            return NotFound(new ApiResults.ErrorResults.NotFoundResult(errorCode: ApiErrorCodes.RESOURCE_NOT_FOUND,
+                errorMessage: "Invitation not found.",
+                moreInfo: $"User with ID {id} has no open invitation."));
+
+        if (!revoked.Succeeded)
+            return ErrorFor(revoked);
+
+        await _auditService.LogAsync(AuditLogActions.SOFT_DELETE, nameof(UserEntity),
+            new { UserId = id, user.Username, user.Role, InvitationRevoked = true });
+        Log.Information("UsersController: RevokeInvitationAsync -> Invitation of user {UserId} revoked by {ActorId}.", id, HttpContext.GetActorId());
+        return NoContent();
     }
 
     [Authorize(Roles = nameof(UserRole.ADMIN))]
@@ -132,7 +221,8 @@ public class UsersController : ControllerBase
         UserRole oldRole = user.Role;
 
         bool passwordChange = !string.IsNullOrWhiteSpace(request.Password);
-        if (passwordChange && IsCurrentUser(id))
+        bool emailChange = request.Email != null && IsEmailChange(user, request.Email);
+        if ((passwordChange || emailChange) && IsCurrentUser(id))
         {
             ActionResult? verifyError = await VerifyCurrentPasswordAsync(user, request.CurrentPassword);
             if (verifyError != null)
@@ -207,7 +297,7 @@ public class UsersController : ControllerBase
         return Ok();
     }
 
-    private UserResult ToResult(UserEntity user)
+    private UserResult ToResult(UserEntity user, UserInvitationEntity? invitation = null)
     {
         return new UserResult()
         {
@@ -215,7 +305,15 @@ public class UsersController : ControllerBase
             Username = user.Username,
             Email = _cryptoService.Decrypt(user.Email) ?? string.Empty,
             Role = user.Role,
-            TwoFactorEnabled = user.TotpEnabled
+            TwoFactorEnabled = user.TotpEnabled,
+            Invitation = invitation == null
+                ? null
+                : new UserInvitationResult
+                {
+                    Status = invitation.ExpiresAt > _timeProvider.GetUtcNow() ? UserInvitationResult.PENDING : UserInvitationResult.EXPIRED,
+                    ExpiresAt = invitation.ExpiresAt,
+                    MailSent = invitation.SentAt != null
+                }
         };
     }
 
@@ -223,24 +321,24 @@ public class UsersController : ControllerBase
     {
         return result.Error switch
         {
-            UserOperationError.DuplicateUserName => Conflict(new ApiResults.ErrorResults.ConflictResult(
+            UserOperationError.DUPLICATE_USER_NAME => Conflict(new ApiResults.ErrorResults.ConflictResult(
                 errorCode: ApiErrorCodes.CONFLICT_RESOURCE_ALREADY_EXISTS,
                 errorMessage: "Username already exists.",
                 moreInfo: "User with same name already exists. Try a other name.")),
-            UserOperationError.DuplicateEmail => Conflict(new ApiResults.ErrorResults.ConflictResult(
+            UserOperationError.DUPLICATE_EMAIL => Conflict(new ApiResults.ErrorResults.ConflictResult(
                 errorCode: ApiErrorCodes.CONFLICT_RESOURCE_ALREADY_EXISTS,
                 errorMessage: "Email already exists.",
                 moreInfo: "User with same email already exists. Try a other address.")),
-            UserOperationError.OwnRoleChange => StatusCode(StatusCodes.Status403Forbidden, new ApiResults.ErrorResults.ForbiddenRequestResult(
+            UserOperationError.OWN_ROLE_CHANGE => StatusCode(StatusCodes.Status403Forbidden, new ApiResults.ErrorResults.ForbiddenRequestResult(
                 errorMessage: "Admins cannot change their own role.",
                 moreInfo: "Role changes for your own account are not allowed.")),
-            UserOperationError.OwnAccountDeletion => StatusCode(StatusCodes.Status403Forbidden, new ApiResults.ErrorResults.ForbiddenRequestResult(
+            UserOperationError.OWN_ACCOUNT_DELETION => StatusCode(StatusCodes.Status403Forbidden, new ApiResults.ErrorResults.ForbiddenRequestResult(
                 errorMessage: "Admins cannot delete their own account.",
                 moreInfo: "Self-deletion is not allowed for admin accounts.")),
-            UserOperationError.LastAdmin => StatusCode(StatusCodes.Status403Forbidden, new ApiResults.ErrorResults.ForbiddenRequestResult(
+            UserOperationError.LAST_ADMIN => StatusCode(StatusCodes.Status403Forbidden, new ApiResults.ErrorResults.ForbiddenRequestResult(
                 errorMessage: "The last administrator cannot be removed.",
                 moreInfo: result.Message)),
-            UserOperationError.InvalidPassword => BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: UniVereinPasswordValidator.Message)),
+            UserOperationError.INVALID_PASSWORD => BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: UniVereinPasswordValidator.Message)),
             _ => BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: result.Message))
         };
     }
@@ -272,6 +370,12 @@ public class UsersController : ControllerBase
         user.LastFailedLoginAttempt = null;
         user.BlockingLoginTimeout = null;
         return null;
+    }
+
+    private bool IsEmailChange(UserEntity user, string email)
+    {
+        string current = _cryptoService.Decrypt(user.Email) ?? string.Empty;
+        return !string.Equals(current.Trim(), email.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     private bool IsCurrentUser(Guid userId)

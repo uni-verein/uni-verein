@@ -79,10 +79,19 @@ export interface WebPageConfigState {
   id?: UUIDTypes;
   pageName: string;
   logo: string;
+  primaryColor?: string | null;
+  sidebarColor?: string | null;
 }
 
 export interface ConfigContextType {
-  config: { pageName: string; logo: string; demo: boolean; capabilities: string[] };
+  config: {
+    pageName: string;
+    logo: string;
+    demo: boolean;
+    capabilities: string[];
+    primaryColor: string | null;
+    sidebarColor: string | null;
+  };
   loading: boolean;
   reloadConfig: () => Promise<void>;
   serverReachable: boolean;
@@ -200,6 +209,12 @@ export interface MemberErrors {
   street?: string;
 }
 
+export interface UserInvitation {
+  status: 'PENDING' | 'EXPIRED';
+  expiresAt: string;
+  mailSent: boolean;
+}
+
 export interface User {
   id: UUIDTypes;
   username: string;
@@ -207,6 +222,7 @@ export interface User {
   password: string;
   role: Role;
   twoFactorEnabled?: boolean;
+  invitation?: UserInvitation | null;
 }
 
 export interface ContributionPlans {

@@ -151,10 +151,7 @@ export default function PublicEnrollmentPage({ embedded = false }: { embedded?: 
     </>
   );
 
-  const background =
-    theme.palette.mode === 'dark'
-      ? 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)'
-      : 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)';
+  const background = theme.palette.brand.authBackground;
 
   if (embedded) {
     return (

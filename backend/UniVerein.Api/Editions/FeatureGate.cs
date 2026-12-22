@@ -18,21 +18,21 @@ public class FeatureGate : IFeatureGate
     {
         return _edition.Edition switch
         {
-            Edition.Demo when feature == Feature.Backup => FeatureState.DisabledInDemo,
-            Edition.Managed when feature is Feature.Backup or Feature.VersionCheck => FeatureState.Unavailable,
-            _ => FeatureState.Available
+            Edition.DEMO when feature == Feature.BACKUP => FeatureState.DISABLED_IN_DEMO,
+            Edition.MANAGED when feature is Feature.BACKUP or Feature.VERSION_CHECK => FeatureState.UNAVAILABLE,
+            _ => FeatureState.AVAILABLE
         };
     }
 
     public bool IsAvailable(Feature feature)
     {
-        return GetState(feature) == FeatureState.Available;
+        return GetState(feature) == FeatureState.AVAILABLE;
     }
 
     public IReadOnlyList<string> GetCapabilities()
     {
         return Enum.GetValues<Feature>()
-            .Where(feature => GetState(feature) != FeatureState.Unavailable)
+            .Where(feature => GetState(feature) != FeatureState.UNAVAILABLE)
             .Select(feature => feature.ToCapabilityName())
             .ToList();
     }

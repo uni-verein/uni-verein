@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UniVerein.Api.Security;
@@ -15,6 +16,9 @@ public static class IdentityServiceCollectionExtensions
     public static IServiceCollection AddUniVereinIdentity(this IServiceCollection services)
     {
         services.AddScoped<IUserDataProtector, CryptoUserDataProtector>();
+        services.AddUniVereinDataProtection();
+        services.AddSingleton(sp => AccountTokenOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
+        services.AddScoped<TenantBoundDataProtectionProvider>();
         services.AddSingleton<UniVereinPasswordHasher>();
         services.AddSingleton<IPasswordHasher<UserEntity>>(sp => sp.GetRequiredService<UniVereinPasswordHasher>());
         services.AddScoped<ILookupNormalizer, UniVereinLookupNormalizer>();
@@ -32,13 +36,16 @@ public static class IdentityServiceCollectionExtensions
                 options.SignIn.RequireConfirmedEmail = false;
                 options.SignIn.RequireConfirmedAccount = false;
                 options.Tokens.AuthenticatorTokenProvider = AuthenticatorProvider;
+                options.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider.ProviderName;
                 options.ClaimsIdentity.UserNameClaimType = ClaimTypes.Name;
                 options.ClaimsIdentity.UserIdClaimType = ClaimTypes.NameIdentifier;
                 options.ClaimsIdentity.RoleClaimType = ClaimTypes.Role;
                 options.ClaimsIdentity.SecurityStampClaimType = AppClaimTypes.SecurityStamp;
             })
             .AddSignInManager()
-            .AddTokenProvider<UniVereinAuthenticatorTokenProvider>(AuthenticatorProvider);
+            .AddTokenProvider<UniVereinAuthenticatorTokenProvider>(AuthenticatorProvider)
+            .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProvider.ProviderName)
+            .AddTokenProvider<UserInvitationTokenProvider>(UserInvitationTokenProvider.ProviderName);
 
         return services;
     }

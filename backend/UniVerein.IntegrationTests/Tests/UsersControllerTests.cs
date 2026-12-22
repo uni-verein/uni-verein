@@ -963,6 +963,81 @@ public class UsersControllerTests : IntegrationTestBase
         });
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("wrong-password-123")]
+    public async Task UpdateAccountUser_EmailChangeWithoutCorrectCurrentPassword_BadRequest(string? currentPassword)
+    {
+        // Arrange
+        HttpClient client = CreateClient(UserRole.USER);
+        UserEntity userEntity = await CreateUserEntity(id: UserId);
+        UserUpdateRequest request = new() { Email = "attacker@example.com", CurrentPassword = currentPassword };
+
+        // Act
+        HttpResponseMessage response = await client.PatchAsJsonAsync("/users/account", request);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        await WithDbContext(async db =>
+        {
+            UserEntity? user = await db.Users.FindAsync(UserId);
+            user.ShouldNotBeNull();
+            user.Email.ShouldBe(userEntity.Email);
+        });
+    }
+
+    [Fact]
+    public async Task UpdateAccountUser_EmailChangeWithCorrectCurrentPassword_ChangesEmail()
+    {
+        // Arrange
+        HttpClient client = CreateClient(UserRole.USER);
+        UserEntity userEntity = await CreateUserEntity(id: UserId);
+        UserUpdateRequest request = new() { Email = "new-address@example.com", CurrentPassword = CurrentPassword };
+
+        // Act
+        HttpResponseMessage response = await client.PatchAsJsonAsync("/users/account", request);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await WithDbContext(async db =>
+        {
+            UserEntity? user = await db.Users.FindAsync(UserId);
+            user.ShouldNotBeNull();
+            user.Email.ShouldNotBe(userEntity.Email);
+        });
+    }
+
+    [Fact]
+    public async Task UpdateAccountUser_UnchangedEmail_NeedsNoCurrentPassword()
+    {
+        // Arrange
+        HttpClient client = CreateClient(UserRole.USER);
+        UserEntity userEntity = await CreateUserEntity(id: UserId);
+        string currentEmail = _cryptoService.Decrypt(userEntity.Email)!;
+        UserUpdateRequest request = new() { Username = "renamed-same-mail", Email = currentEmail };
+
+        // Act
+        HttpResponseMessage response = await client.PatchAsJsonAsync("/users/account", request);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task UpdateUser_AsAdminOtherUsersEmailWithoutCurrentPassword_ChangesEmail()
+    {
+        // Arrange
+        HttpClient client = CreateAdminClient();
+        UserEntity userEntity = await CreateUserEntity();
+        UserUpdateRequest request = new() { Email = "changed-by-admin@example.com" };
+
+        // Act
+        HttpResponseMessage response = await client.PatchAsJsonAsync($"/users/{userEntity.Id}", request);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     [Fact]
     public async Task UpdateUser_AsAdminWithoutCurrentPassword_ChangesPassword()
     {
@@ -1135,7 +1210,7 @@ public class UsersControllerTests : IntegrationTestBase
                 l.Entity == nameof(UserEntity) && l.Data.Contains(request.Username));
             auditLog.ShouldNotBeNull();
             auditLog!.Action.ShouldBe(nameof(AuditLogActions.CREATE));
-            auditLog.Data.ShouldNotContain(request.Password);
+            auditLog.Data.ShouldNotContain(request.Password!);
         });
     }
 

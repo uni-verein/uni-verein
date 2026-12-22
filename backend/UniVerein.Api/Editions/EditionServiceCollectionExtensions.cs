@@ -22,7 +22,7 @@ public static class EditionServiceCollectionExtensions
     public static IApplicationBuilder UseFeatureGatedControllers(this IApplicationBuilder app)
     {
         ApplicationPartManager partManager = app.ApplicationServices.GetRequiredService<ApplicationPartManager>();
-        partManager.FeatureProviders.Add(new FeatureGatedControllerFeatureProvider(app.ApplicationServices.GetRequiredService<IFeatureGate>()));
+        partManager.FeatureProviders.Add(new FeatureGatedControllerFeatureProvider(app.ApplicationServices.GetRequiredService<IFeatureGate>(), app.ApplicationServices.GetRequiredService<IEditionInfo>()));
         return app;
     }
 }

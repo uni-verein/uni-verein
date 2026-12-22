@@ -300,7 +300,11 @@ test.describe('User management page', () => {
 
     const keepRole = await page.request.patch(`${APP_BASE}/api/users/${user.id}`, {
       headers,
-      data: { role: Role.ADMIN, email: 'admin-same-role@example.com' },
+      data: {
+        role: Role.ADMIN,
+        email: 'admin-same-role@example.com',
+        currentPassword: user.password,
+      },
     });
     expect(keepRole.status()).toBe(200);
     expect((await keepRole.json()).role).toBe(Role.ADMIN);

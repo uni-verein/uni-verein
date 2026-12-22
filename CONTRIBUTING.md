@@ -87,9 +87,10 @@ Follow these steps to submit a pull request:
    - All existing tests pass (frontend and backend)
    
 
-4. **Commit your changes** using conventional commit messages (see below)
+4. **Commit your changes** using conventional commit messages (see below) and
+   [sign them off](#-sign-your-commits-dco) with `-s`
    ```bash
-   git commit -m "feat(members): add CSV export for member list"
+   git commit -s -m "feat(members): add CSV export for member list"
    ```
 
 5. **Push to your changes**
@@ -104,6 +105,53 @@ Follow these steps to submit a pull request:
    - Request a review from a maintainer
 
 > ⚠️ Pull requests that do not follow the guidelines may be closed without review.
+
+### ✍️ Sign your commits (DCO)
+
+We use the [Developer Certificate of Origin (DCO)](https://developercertificate.org/) instead of a
+contributor license agreement. By adding a sign-off to a commit you state that you wrote the change
+or have the right to submit it under the project's license ([Apache-2.0](LICENSE)). There is nothing
+to sign and no account to create.
+
+Add the sign-off with `-s`:
+
+```bash
+git commit -s -m "fix(auth): resolve login redirect loop"
+```
+
+This appends a line to the commit message. The name and e-mail address come from your git
+configuration (`user.name`, `user.email`) and must be the ones you commit with:
+
+```
+Signed-off-by: Jane Doe <jane@example.com>
+```
+
+Every commit of the pull request needs this line. The **DCO** check on the pull request fails
+otherwise and names the commits that are missing it. To fix them:
+
+```bash
+# last commit only
+git commit --amend -s --no-edit
+
+# all commits of your branch
+git rebase --signoff main
+
+git push --force-with-lease
+```
+
+What this means for your contribution:
+
+- Your contribution stays in the open core under Apache-2.0, like the rest of this repository. You
+  keep your copyright.
+- Apache-2.0 allows the project, and everyone else, to use the core in other software, including
+  the private extension described in [docs/open-core.md](docs/open-core.md).
+- Pull requests from maintainers and from Dependabot are not checked.
+- The check only reads the commit messages through the GitHub API. It does not run any code from
+  your pull request, so it starts without the `ready-for-ci` label. If it is waiting, a maintainer
+  has to approve the first run for new contributors.
+
+The name "uni-verein" and its logo are not covered by the license, see
+[TRADEMARK.md](TRADEMARK.md).
 
 ### 🚦 What happens after you open a PR
 
@@ -215,6 +263,52 @@ install/update flow documented in `README.md`.
 | `docker-compose-demo.yml` | Powers the public demo site from published images (`VERSION` in `.env`), generates sample data and resets it nightly, fake-SMTP at `/mail/` | ❌ No                                     |
 | `docker-compose-update.yml` | One-shot updater that updates an existing PostgreSQL installation to the latest release                               | ❌ No                                     |
 | `legacy-update/docker-compose-update.yml` | One-shot updater for installations still on MariaDB (`v1.3.1` or earlier), migrates them to PostgreSQL (`v1.4.0`), see `legacy-update/README.md` | ❌ No                                     |
+
+## 🧩 Open Core
+
+This repository is the open core of uni-verein. A private extension for managed operation uses it
+but is not part of it. Read [docs/open-core.md](docs/open-core.md) for the background. Contributions
+to the core are welcome as long as they follow these rules.
+
+### What stays in the core
+
+- A feature that a self-hosted club needs belongs in the core. Do not hide such a feature behind
+  an edition or capability to make room for a paid offer.
+- The core never refers to the private extension: no project reference, no type name, no
+  reflection, no naming convention.
+- Code that differs between installations is switched with the edition and its capabilities
+  (`IFeatureGate`), never with `if (isCloud)`-style branches or build variants.
+- Use neutral names. "Tenant" is a normal concept in the core, "Managed" only exists as a value of
+  the edition.
+- The core defines the contracts (interfaces, option classes, events). The extension replaces
+  implementations through dependency injection. The core must run on its own with its default
+  implementations.
+
+### Contract changes
+
+Interfaces, option classes and events in `UniVerein.Api` that the extension implements or replaces
+are an API surface:
+
+- They follow [SemVer](https://semver.org). A new optional contract is a minor change, a breaking
+  change is a major change. Prefer extending a contract (new member with a default implementation,
+  overload) over changing it.
+- Every change to a contract is listed in [CHANGELOG.md](CHANGELOG.md) under the ticket, breaking
+  changes in **bold**.
+- A new or changed contract needs a contract test in `UniVerein.IntegrationTests` (see
+  `TenancyContractTests`) that states the expected behaviour of any implementation.
+
+### Conventions
+
+- One C# type per file, the file name is the type name (class, interface, enum).
+- Use classes instead of records, also for small immutable data holders (constructor and get-only
+  properties).
+- A new table (entity) must be tenant scoped: derive from `TenantScopedEntity` / implement
+  `ITenantEntity`. Only `Tenants` and `FirmwareVersions` are global (`IGlobalEntity`). The tests in
+  `DataAccessArchitectureTests` fail for an entity that is neither, and for a global entity that is
+  not on the list.
+- Access tenant data through `TenantRepository`, not through `AppDbContext`.
+
+---
 
 ## 🎨 Style Guides
 

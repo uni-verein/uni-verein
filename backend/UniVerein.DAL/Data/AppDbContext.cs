@@ -65,6 +65,8 @@ internal class AppDbContext : DbContext
     internal DbSet<CalendarSettingsEntity> CalendarSettings => Set<CalendarSettingsEntity>();
     internal DbSet<UserRecoveryCodeEntity> UserRecoveryCodes => Set<UserRecoveryCodeEntity>();
     internal DbSet<UserDeviceEntity> UserDevices => Set<UserDeviceEntity>();
+    internal DbSet<UserInvitationEntity> UserInvitations => Set<UserInvitationEntity>();
+    internal DbSet<DataProtectionKeyEntity> DataProtectionKeys => Set<DataProtectionKeyEntity>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -358,6 +360,24 @@ internal class AppDbContext : DbContext
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        modelBuilder.Entity<UserInvitationEntity>()
+            .HasQueryFilter(nameof(QueryFilter.SOFT_DELETE), x => x.DeletedAt == null);
+
+        modelBuilder.Entity<UserInvitationEntity>()
+            .HasIndex(x => x.UserId, "IX_UserInvitations_user_id_active")
+            .IsUnique()
+            .HasFilter("deleted_at IS NULL");
+
+        modelBuilder.Entity<UserInvitationEntity>()
+            .HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<DataProtectionKeyEntity>()
+            .HasIndex(x => x.FriendlyName)
+            .IsUnique();
+
         modelBuilder.Entity<CalendarFeedTokenEntity>()
             .HasIndex(x => x.TokenHash)
             .IsUnique();
@@ -397,6 +417,7 @@ internal class AppDbContext : DbContext
         ConfigureTenant<SepaExportEntity>(modelBuilder);
         ConfigureTenant<UserDeviceEntity>(modelBuilder);
         ConfigureTenant<UserEntity>(modelBuilder);
+        ConfigureTenant<UserInvitationEntity>(modelBuilder);
         ConfigureTenant<UserClaimEntity>(modelBuilder);
         ConfigureTenant<UserRecoveryCodeEntity>(modelBuilder);
         ConfigureTenant<UserSettingEntity>(modelBuilder);

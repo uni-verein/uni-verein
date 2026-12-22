@@ -3,6 +3,8 @@
 > `ready-for-ci` label to trigger the pipeline. Please run the frontend/backend lint,
 > typecheck and test commands locally before opening this PR. See
 > [CONTRIBUTING.md](../CONTRIBUTING.md#-what-happens-after-you-open-a-pr) for details.
+> Only the **DCO** check (it reads the commit messages and runs no code of your PR) starts on
+> its own: every commit needs a `Signed-off-by` line.
 
 ## Description
 <!-- Provide a general summary of your changes and why we should accept them. -->
@@ -27,6 +29,7 @@ Closes #
 
 ## Checklist
 <!-- Go over all the following points, and put an "x" in all the boxes that apply. -->
+- [ ] All my commits are signed off (`git commit -s`), see [DCO](../CONTRIBUTING.md#-sign-your-commits-dco)
 - [ ] My code follows the style guidelines of this project
 - [ ] I have performed a self-review of my code
 - [ ] I have commented my code, particularly in hard-to-understand areas

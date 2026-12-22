@@ -12,6 +12,7 @@ using UniVerein.Api.Security;
 using UniVerein.Api.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using UniVerein.Api.Services;
+using UniVerein.Api.Services.Accounts;
 using UniVerein.Api.Services.Sepa;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
@@ -85,6 +86,12 @@ namespace UniVerein.Api
             services.AddScoped<TwoFactorService>();
             services.AddScoped<UserIdentityBackfillService>();
             services.AddScoped<UserAccountService>();
+            services.AddScoped<IPublicBaseUrlResolver, PublicBaseUrlResolver>();
+            services.AddScoped<AccountMailSender>();
+            services.AddScoped<PasswordResetService>();
+            services.AddScoped<UserInvitationService>();
+            services.AddScoped<IFirstAdminInviter, FirstAdminInviter>();
+            services.AddSingleton<PasswordResetMailQueue>();
             services.AddScoped<DeviceTrackingService>();
             services.AddSingleton<LoginNotificationQueue>();
             services.AddScoped<MailService>();
@@ -125,6 +132,7 @@ namespace UniVerein.Api
             services.AddHostedService<PendingSelfEnrollmentCleanupService>();
             services.AddHostedService<CalendarMailBackgroundService>();
             services.AddHostedService<LoginNotificationBackgroundService>();
+            services.AddHostedService<PasswordResetMailBackgroundService>();
             services.AddHostedService<CalendarReminderBackgroundService>();
             services.AddHttpContextAccessor();
             services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -253,6 +261,7 @@ namespace UniVerein.Api
                 AddIpRateLimitPolicy(options, "self-enrollment-embed-policy", "RateLimiting:SelfEnrollment:EmbedPolicyPermitLimit", 300);
                 AddIpRateLimitPolicy(options, "self-enrollment-confirm", "RateLimiting:SelfEnrollment:ConfirmPermitLimit", 10);
                 AddIpRateLimitPolicy(options, "auth-login", "RateLimiting:AuthLogin:PermitLimit", 20);
+                AddIpRateLimitPolicy(options, "auth-password-reset", "RateLimiting:PasswordReset:PermitLimit", 10);
                 AddIpRateLimitPolicy(options, "setup", "RateLimiting:Setup:PermitLimit", 20);
                 AddIpRateLimitPolicy(options, "setup-status", "RateLimiting:SetupStatus:PermitLimit", 300);
                 // Calendar apps poll feeds regularly and many members may share one IP (e.g. a university network).

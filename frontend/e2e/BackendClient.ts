@@ -361,6 +361,20 @@ export class BackendClient {
     return pageName;
   }
 
+  async setAppearance(
+    primaryColor: string | null,
+    sidebarColor: string | null = null,
+  ): Promise<void> {
+    const ctx = await this.ctx();
+    const res = await ctx.put('/api/web-page-config/appearance', {
+      data: { primaryColor, sidebarColor },
+    });
+    if (!res.ok()) {
+      throw new Error(`Failed to set appearance: ${res.status()} ${await res.text()}`);
+    }
+    await ctx.dispose();
+  }
+
   async deleteWebPageSettings(): Promise<void> {
     const ctx = await this.ctx();
 
@@ -822,6 +836,30 @@ export class BackendClient {
       await new Promise((resolve) => setTimeout(resolve, 300));
     }
     throw new Error(`No confirmation mail for ${toEmail} received within ${timeoutMs}ms`);
+  }
+
+  async waitForMailLink(toEmail: string, timeoutMs = 15_000): Promise<string> {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const ctx = await request.newContext({ baseURL: PAPERCUT_BASE });
+      const list = await (await ctx.get('/api/messages')).json();
+
+      for (const entry of list.messages ?? []) {
+        const detail = await (
+          await ctx.get(`/api/messages/${encodeURIComponent(entry.id)}`)
+        ).json();
+        const to = (detail.to ?? []).map((r: { address: string }) => r.address);
+        const match = /href="([^"]+)"/.exec(detail.htmlBody ?? '');
+        if (to.includes(toEmail) && match) {
+          await ctx.dispose();
+          const url = new URL(match[1].replace(/&amp;/g, '&'));
+          return `${url.pathname}${url.search}`;
+        }
+      }
+      await ctx.dispose();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    throw new Error(`No mail with a link for ${toEmail} received within ${timeoutMs}ms`);
   }
 
   async deleteAllPapercutMessages(): Promise<void> {

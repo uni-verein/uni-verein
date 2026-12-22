@@ -1,0 +1,53 @@
+name: DCO
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: dco-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dco:
+    name: DCO sign-off
+    runs-on: ubuntu-latest
+    if: >-
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+    steps:
+      - name: Check Signed-off-by lines
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          missing=$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/commits" --jq '
+            .[]
+            | select((.parents | length) < 2)
+            | ([.commit.author.email, .commit.committer.email] | map(. // "" | ascii_downcase)) as $emails
+            | ([.commit.message | split("\n")[] | capture("^Signed-off-by: .+ <(?<mail>[^<>]+)>\\s*$").mail | ascii_downcase]) as $signed
+            | select((($signed - ($signed - $emails)) | length) == 0)
+            | .sha[0:7]
+          ')
+
+          if [ -n "$missing" ]; then
+            for sha in $missing; do
+              echo "::error::Commit ${sha} has no Signed-off-by line that matches its author or committer e-mail address."
+            done
+            echo "Every commit needs a sign-off (git commit -s), see CONTRIBUTING.md, section 'Sign your commits (DCO)'."
+            exit 1
+          fi
+
+          echo "All commits are signed off."

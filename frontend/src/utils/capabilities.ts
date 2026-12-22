@@ -1,4 +1,4 @@
-export const CAPABILITY_BACKUP = 'backup';
-export const CAPABILITY_VERSION_CHECK = 'versionCheck';
+export const CAPABILITY_BACKUP = 'BACKUP';
+export const CAPABILITY_VERSION_CHECK = 'VERSION_CHECK';
 
 export const DEFAULT_CAPABILITIES: string[] = [CAPABILITY_BACKUP, CAPABILITY_VERSION_CHECK];

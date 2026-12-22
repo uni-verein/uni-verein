@@ -380,7 +380,6 @@
         "unsubscribe": "Subscribed – click to stop notifications"
       },
       "reminders": {
-        "none": "No reminder",
         "0": "At the start of the event",
         "15": "15 minutes before",
         "60": "1 hour before",
@@ -388,6 +387,7 @@
         "1440": "1 day before",
         "2880": "2 days before",
         "10080": "1 week before",
+        "none": "No reminder",
         "custom": "{{minutes}} minutes before"
       },
       "exceptionsCount_one": "{{count}} event cancelled",
@@ -1104,6 +1104,7 @@
       "title": "Website settings",
       "tabs": {
         "club": "Club",
+        "appearance": "Appearance",
         "selfEnrollment": "Self-enrollment"
       },
       "sectionTitle": "Club name",
@@ -1168,6 +1169,71 @@
       "apiError": {
         "saveFailed": "Saving failed. Please try again.",
         "resetFailed": "Reset failed. Please try again."
+      },
+      "appearance": {
+        "saved": "Colors saved.",
+        "resetDone": "Default colors restored.",
+        "saveFailed": "The colors could not be saved. Please try again.",
+        "reloadFailed": "The colors were saved, but the view could not be refreshed. Please reload the page.",
+        "clubNameRequired": "Please save a club name in the \"Club\" tab first. Then you can set the colors.",
+        "invalidHex": "Enter six digits or letters from 0 to F, for example #2f55c4.",
+        "contrastGood": "Easy to read",
+        "primary": {
+          "title": "Main color",
+          "help": "Used for buttons, links, selection and highlights across the whole club.",
+          "presets": "Color presets",
+          "presetNames": {
+            "cobalt": "Cobalt blue",
+            "teal": "Teal",
+            "green": "Forest green",
+            "burgundy": "Burgundy",
+            "violet": "Violet",
+            "rust": "Rust orange"
+          },
+          "hexLabel": "Custom color (hex)",
+          "pickLabel": "Pick the main color",
+          "tooLight": "Too light for white text",
+          "contrast": "White text on buttons, contrast {{ratio}} : 1 (at least 4.5 needed)"
+        },
+        "sidebar": {
+          "title": "Sidebar",
+          "help": "Automatic keeps the sidebar light, and dark grey in dark mode. \"Match main colour\" tints it dark in the tone of the main colour and follows it when you change the main colour here. With a custom colour you choose the tone yourself. In dark mode the app darkens a stored colour automatically. Menu text and icons adapt.",
+          "modes": {
+            "automatic": "Automatic (light or dark like the app)",
+            "primary": "Match main colour",
+            "custom": "Custom color"
+          },
+          "hexLabel": "Sidebar color (hex)",
+          "pickLabel": "Pick the sidebar color",
+          "midtone": "Mid tone, hard to read",
+          "textDark": "dark",
+          "textLight": "light",
+          "contrast": "Menu text is shown {{textMode}}, contrast {{ratio}} : 1 (at least 4.5 needed)"
+        },
+        "save": "Save colors",
+        "reset": "Default colors",
+        "unsaved": "Unsaved changes",
+        "hint": "The colors apply to all users of this club, including the login page. In dark mode the app lightens the main color automatically.",
+        "preview": {
+          "title": "Preview",
+          "save": "Save",
+          "cancel": "Cancel",
+          "more": "Learn more",
+          "field": "Club name",
+          "chip": "Active member",
+          "link": "Link to the website",
+          "dark": "Dark mode",
+          "login": "Login page",
+          "signIn": "Sign in",
+          "menu": {
+            "members": "Member management",
+            "calendar": "Calendar",
+            "mail": "Broadcast email",
+            "website": "Website"
+          }
+        },
+        "blockedPrimary": "This main color is too light for white text. Choose a darker color to save, otherwise text on buttons becomes unreadable.",
+        "blockedSidebar": "This sidebar color is a mid tone where neither light nor dark text is easy to read. Choose a lighter or darker color to save."
       }
     },
     "publicEnrollment": {
@@ -1233,16 +1299,31 @@
       },
       "demo": {
         "header": "Demo version",
-        "caption": "This is a demo version. All data will be deleted every night. Please do not enter any personal data!",
-        "login": "Demo credentials",
-        "admin": "Admin: Admin / admin12345678",
-        "user": "User: User / user12345678",
-        "finance": "Finance director: Finance / finance1234",
-        "mail": "Emails are not delivered. You can read them in the test inbox:",
+        "caption": "All data is deleted every night. Please do not enter any personal data.",
+        "step1": "Pick a role to try out",
+        "step2": "Sign in",
+        "prefilled": "The credentials are already filled in.",
+        "loginAs": "Sign in as {{role}}",
+        "roles": {
+          "admin": {
+            "name": "Admin",
+            "description": "Full access, including settings, audit and backup"
+          },
+          "user": {
+            "name": "User",
+            "description": "Members, calendar, broadcast email, income and receipts"
+          },
+          "finance": {
+            "name": "Finance manager",
+            "description": "Contributions, SEPA export and financial analysis"
+          }
+        },
+        "mail": "Emails from the demo are not delivered. You can read them in the test inbox:",
         "mailLink": "Open test inbox"
       },
       "showPassword": "Show password",
-      "hidePassword": "Hide password"
+      "hidePassword": "Hide password",
+      "forgotPassword": "Forgot password?"
     },
     "mail": {
       "title": "Send Circular Email",
@@ -1368,6 +1449,33 @@
         "receiptCategoryConfig": "Manage receipt categories",
         "incomeCategoryConfig": "Manage income categories",
         "calendarCategoryConfig": "Manage calendar categories"
+      },
+      "menu": {
+        "collapse": "Collapse menu",
+        "expand": "Expand menu",
+        "groups": {
+          "club": "Club",
+          "finance": "Finance",
+          "links": "Links",
+          "operations": "Operations",
+          "system": "System"
+        },
+        "settingsGroups": {
+          "general": "General",
+          "categories": "Fees & categories"
+        },
+        "settings": {
+          "userManagement": "User management",
+          "emailConfig": "Configure email",
+          "linkConfig": "External links",
+          "creditorConfig": "Bank details",
+          "generalConfig": "Website settings",
+          "contributionPlanConfig": "Contribution plans",
+          "memberCategoryConfig": "Member categories",
+          "incomeCategoryConfig": "Income categories",
+          "receiptCategoryConfig": "Receipt categories",
+          "calendarCategoryConfig": "Calendar categories"
+        }
       },
       "pageNames": {
         "members": "Member management",
@@ -1498,12 +1606,15 @@
         "username": "Username",
         "email": "Mail",
         "role": "Role",
-        "actions": "Actions"
+        "actions": "Actions",
+        "status": "Status"
       },
       "tooltip": {
         "edit": "Edit",
         "delete": "Delete",
-        "resetTwoFactor": "Reset two-factor authentication"
+        "resetTwoFactor": "Reset two-factor authentication",
+        "resendInvitation": "Send invitation again",
+        "revokeInvitation": "Revoke invitation"
       },
       "dialog": {
         "titleCreate": "New user",
@@ -1513,15 +1624,17 @@
           "passwordCreate": "Password",
           "passwordEdit": "Password (leave empty to keep)",
           "currentPassword": "Current password",
-          "currentPasswordHint": "Only required to change the password",
+          "currentPasswordHint": "Only required to change the password or the email address",
           "email": "Mail",
-          "role": "Role"
+          "role": "Role",
+          "inviteByMail": "Invite by email (user chooses username and password)"
         },
         "roles": {
           "user": "User",
           "admin": "Admin",
           "financialManager": "Financial manager"
-        }
+        },
+        "inviteHint": "The user receives an email with a link to choose their own username and password. Until then the account cannot be used."
       },
       "validation": {
         "usernameEmpty": "Username is required.",
@@ -1531,8 +1644,9 @@
         "passwordTooLong": "Password cannot exceed 128 characters.",
         "passwordComplexity": "Password must contain uppercase and lowercase letters, a digit and a special character.",
         "emailTooLong": "Mail must not exceed 50 characters.",
-        "currentPasswordEmpty": "Please enter your current password to change it.",
-        "currentPasswordWrong": "The current password is incorrect or there were too many failed attempts."
+        "currentPasswordEmpty": "Please enter your current password to change the password or the email address.",
+        "currentPasswordWrong": "The current password is incorrect or there were too many failed attempts.",
+        "emailRequiredForInvitation": "A valid email address is required for an invitation."
       },
       "snackbar": {
         "updateSuccess": "User changes saved successfully.",
@@ -1540,22 +1654,32 @@
         "deleteSuccess": "User deleted successfully.",
         "resetTwoFactorSuccess": "Two-factor authentication reset.",
         "resetTwoFactorFailed": "Reset failed. Please try again.",
+        "emailDuplicate": "Email address is already in use.",
         "usernameDuplicate": "Username already exists.",
         "saveFailed": "Saving failed. Please try again.",
-        "deleteFailed": "Deletion failed. Please try again."
+        "deleteFailed": "Deletion failed. Please try again.",
+        "invitationSent": "Invitation sent.",
+        "invitationMailFailed": "The invitation was created, but the email could not be sent. Send it again later.",
+        "invitationResendFailed": "The invitation could not be sent again.",
+        "invitationRevoked": "Invitation revoked.",
+        "invitationRevokeFailed": "The invitation could not be revoked."
       },
       "apiError": {
         "loadFailed": "Users could not be loaded.",
         "updateDuplicate": "Saving failed. Username already exists.",
+        "inviteDuplicate": "Invitation not possible. This email address is already in use.",
         "createDuplicate": "User could not be created. Username already exists.",
         "saveFailed": "Saving failed. Please try again.",
-        "deleteFailed": "User could not be deleted."
+        "deleteFailed": "User could not be deleted.",
+        "invitationUnavailable": "Invitations need working email settings and a public address of this installation."
       },
       "confirm": {
         "deleteMessage": "Really delete user?",
         "deleteButton": "Delete",
         "resetTwoFactorMessage": "Really reset this user's two-factor authentication? They will be able to sign in with only their password afterwards.",
-        "resetTwoFactorButton": "Reset"
+        "resetTwoFactorButton": "Reset",
+        "revokeInvitationMessage": "Revoke the invitation? The pending user will be removed and the link stops working.",
+        "revokeInvitationButton": "Revoke"
       },
       "tabs": {
         "profile": "Profile",
@@ -1601,6 +1725,10 @@
         "calendarInviteEmail": "Notify me by e-mail about calendar invitations",
         "calendarChangeEmail": "Notify me by e-mail about changes of subscribed calendar events",
         "calendarReminderEmail": "Receive reminders for calendar events by e-mail"
+      },
+      "invitation": {
+        "PENDING": "Invited",
+        "EXPIRED": "Invitation expired"
       }
     },
     "receipts": {
@@ -1897,6 +2025,57 @@
       "google": "Add to Google Calendar",
       "close": "Close",
       "notAvailable": "This calendar is not available."
+    },
+    "forgotPassword": {
+      "title": "Forgot password",
+      "hint": "Enter your user name or email address. If an account exists, we will send you a link to set a new password.",
+      "identifier": "User name or email address",
+      "submit": "Send link",
+      "submitting": "Sending...",
+      "sent": "If an account with these details exists and an email address is stored, a link to reset the password is on its way. The link is valid for a limited time and can be used once.",
+      "backToLogin": "Back to login",
+      "validation": {
+        "identifierEmpty": "Please enter your user name or email address."
+      },
+      "errors": {
+        "tooManyRequests": "Too many attempts. Please wait a moment and try again.",
+        "generic": "The request failed. Please try again."
+      }
+    },
+    "resetPassword": {
+      "title": "Set a new password",
+      "hint": "Choose a new password. All devices will be signed out afterwards.",
+      "submit": "Save password",
+      "submitting": "Saving...",
+      "done": "Your password has been changed. You can log in with it now."
+    },
+    "acceptInvitation": {
+      "title": "Accept invitation",
+      "hint": "Choose your username and a password to activate your account.",
+      "submit": "Activate account",
+      "submitting": "Activating...",
+      "done": "Your account is active. Please log in.",
+      "linkInvalid": "This invitation link is invalid, expired or was already used. Please ask an administrator to send a new invitation."
+    },
+    "accountLinks": {
+      "username": "Username",
+      "password": "Password",
+      "confirmPassword": "Confirm password",
+      "validation": {
+        "usernameEmpty": "Username must not be empty.",
+        "usernameTooLong": "Username must not exceed 50 characters.",
+        "passwordTooShort": "Password must be at least 12 characters long.",
+        "passwordTooLong": "Password must not exceed 128 characters.",
+        "passwordComplexity": "Password must contain uppercase and lowercase letters, a digit and a special character.",
+        "mismatch": "Passwords do not match."
+      },
+      "errors": {
+        "linkInvalid": "This link is invalid, expired or was already used. Please request a new one.",
+        "passwordRejected": "The password does not meet the requirements.",
+        "usernameTaken": "This username is already taken. Please choose another one.",
+        "tooManyRequests": "Too many attempts. Please wait a moment and try again.",
+        "generic": "The request failed. Please try again."
+      }
     }
   }
 }

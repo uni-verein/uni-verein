@@ -14,7 +14,7 @@ async function openDashboard(page: Page, token: string) {
 
 async function goToIncomeCategoryConfig(page: Page) {
   await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-  await page.getByRole('button', { name: 'Einnahmekategorien verwalten', exact: true }).click();
+  await page.getByRole('button', { name: 'Einnahmekategorien', exact: true }).click();
 }
 
 function makeTestContext() {

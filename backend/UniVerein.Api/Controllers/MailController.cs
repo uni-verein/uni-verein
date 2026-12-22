@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UniVerein.Api.Models.Enums;
 using UniVerein.Api.Services;
+using UniVerein.Api.Services.Accounts;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
 using UniVerein.DAL.Entities.Enums;
@@ -32,10 +33,12 @@ public class MailController : ControllerBase
     private readonly CryptoService _crypto;
     private readonly AuditService _auditService;
     private readonly ReferenceDataService _referenceDataService;
+    private readonly IPublicBaseUrlResolver _baseUrl;
 
     public MailController(TenantRepository repo, MailService mail, CryptoService crypto, AuditService auditService,
-        ReferenceDataService referenceDataService)
+        ReferenceDataService referenceDataService, IPublicBaseUrlResolver baseUrl)
     {
+        _baseUrl = baseUrl;
         _repo = repo;
         _mail = mail;
         _crypto = crypto;
@@ -246,6 +249,10 @@ public class MailController : ControllerBase
             mailSetting.DeletedAt = null;
             _repo.Update(mailSetting);
         }
+
+        WebPageConfigEntity? webPageConfig = await _repo.Query<WebPageConfigEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
+        if (webPageConfig != null)
+            _baseUrl.CaptureIfMissing(webPageConfig, Request);
 
         try
         {

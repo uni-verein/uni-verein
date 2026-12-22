@@ -59,10 +59,8 @@ test.describe('Contribution plan config page', () => {
       await backend.deleteAllContributionPlans();
       await openDashboard(page, tc.get().token);
       await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-      await expect(
-        page.getByRole('button', { name: 'Beitragstarifverwaltung', exact: true }),
-      ).toBeVisible();
-      await page.getByRole('button', { name: 'Beitragstarifverwaltung', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Beitragstarife', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Beitragstarife', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Beitragstarifverwaltung' })).toBeVisible();
       await expect(page.getByRole('columnheader', { name: 'Name' })).toBeVisible();
       await expect(page.getByRole('columnheader', { name: 'Betrag' })).toBeVisible();
@@ -80,7 +78,7 @@ test.describe('Contribution plan config page', () => {
       await openDashboard(page, tc.get().token);
       await backend.deleteAllContributionPlans();
       await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-      await page.getByRole('button', { name: 'Beitragstarifverwaltung', exact: true }).click();
+      await page.getByRole('button', { name: 'Beitragstarife', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Neuer Beitragstarif' })).toBeVisible();
       await page.getByRole('button', { name: 'Neuer Beitragstarif' }).click();
       await expect(page.getByRole('heading', { name: 'Neuer Beitragstarif' })).toBeVisible();
@@ -141,7 +139,7 @@ test.describe('Contribution plan config page', () => {
 
       await openDashboard(page, tc.get().token);
       await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-      await page.getByRole('button', { name: 'Beitragstarifverwaltung', exact: true }).click();
+      await page.getByRole('button', { name: 'Beitragstarife', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Neuer Beitragstarif' })).toBeVisible();
       await page.getByRole('button', { name: 'Neuer Beitragstarif' }).click();
       await page.getByRole('textbox', { name: 'Name' }).fill(plan);
@@ -172,7 +170,7 @@ test.describe('Contribution plan config page', () => {
       const plan = await backend.createContributionPlan();
       await openDashboard(page, tc.get().token);
       await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-      await page.getByRole('button', { name: 'Beitragstarifverwaltung', exact: true }).click();
+      await page.getByRole('button', { name: 'Beitragstarife', exact: true }).click();
       await page
         .getByRole('row', { name: `${plan} 8000` })
         .getByLabel('Bearbeiten')
@@ -212,7 +210,7 @@ test.describe('Contribution plan config page as financial manager', () => {
     await backend.deleteAllContributionPlans();
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await page.getByRole('button', { name: 'Beitragstarifverwaltung', exact: true }).click();
+    await page.getByRole('button', { name: 'Beitragstarife', exact: true }).click();
     await page.getByRole('button', { name: 'Neuer Beitragstarif' }).click();
     await page.getByRole('textbox', { name: 'Name' }).fill('Finanztarif');
     await page.getByRole('textbox', { name: 'Betrag (€)' }).fill('4000');

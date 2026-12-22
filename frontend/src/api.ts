@@ -99,3 +99,54 @@ export async function loginTwoFactor(challenge: string, code: string) {
     body: JSON.stringify({ challenge, code }),
   });
 }
+
+export async function fetchPasswordResetAvailable(): Promise<boolean> {
+  const res = await fetch(`${API}/auth/password-reset/status`, { credentials: 'same-origin' });
+  if (!res.ok) return false;
+  return (await res.json()).available === true;
+}
+
+export async function requestPasswordReset(identifier: string) {
+  return await fetch(`${API}/auth/forgot-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifier }),
+  });
+}
+
+export async function submitPasswordReset(userId: string, token: string, password: string) {
+  return await fetch(`${API}/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userId, token, password }),
+  });
+}
+
+export async function submitInvitation(
+  userId: string,
+  token: string,
+  username: string,
+  password: string,
+) {
+  return await fetch(`${API}/auth/invitation/accept`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userId, token, username, password }),
+  });
+}
+
+export async function inviteUser(payload: { email: string; role: string }) {
+  return await apiFile('/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...payload, invite: true }),
+  });
+}
+
+export async function resendInvitation(userId: string) {
+  return await apiFile(`/users/${userId}/invitation/resend`, { method: 'POST' });
+}
+
+export async function revokeInvitation(userId: string) {
+  return await apiFile(`/users/${userId}/invitation`, { method: 'DELETE' });
+}

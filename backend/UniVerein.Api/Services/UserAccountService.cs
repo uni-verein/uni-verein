@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,8 @@ namespace UniVerein.Api.Services;
 
 public class UserAccountService
 {
+    public const string PlaceholderUserNamePrefix = "invited-";
+
     private readonly UserManager<UserEntity> _users;
     private readonly UserStore _store;
     private readonly TenantRepository _repo;
@@ -42,6 +45,95 @@ public class UserAccountService
         return created.Succeeded ? (UserOperationResult.Success, user) : (Map(created), null);
     }
 
+    public async Task<(UserOperationResult Result, UserEntity? User, UserInvitationEntity? Invitation)> CreateInvitedAsync(
+        string email, UserRole role, DateTimeOffset expiresAt)
+    {
+        UserEntity user = new() { UserName = PlaceholderUserNamePrefix + Guid.NewGuid().ToString("N"), Role = role };
+        UserInvitationEntity? invitation = null;
+        IdentityResult created = await ExecuteAsync(async () =>
+        {
+            await _store.SetEmailAsync(user, email, default);
+
+            IdentityResult result = await _users.CreateAsync(user, GenerateUnusablePassword());
+            if (!result.Succeeded)
+                return result;
+
+            invitation = new UserInvitationEntity { UserId = user.Id, ExpiresAt = expiresAt };
+            _repo.Add(invitation);
+            await _repo.SaveChangesAsync();
+            return result;
+        });
+
+        return created.Succeeded ? (UserOperationResult.Success, user, invitation) : (Map(created), null, null);
+    }
+
+    public Task<UserInvitationEntity?> GetInvitationAsync(Guid userId)
+    {
+        return _repo.Query<UserInvitationEntity>().FirstOrDefaultAsync(x => x.UserId == userId);
+    }
+
+    public async Task<UserOperationResult> ReissueInvitationAsync(UserEntity user, UserInvitationEntity invitation,
+        DateTimeOffset expiresAt)
+    {
+        UserOperationResult stamp = Map(await _users.UpdateSecurityStampAsync(user));
+        if (!stamp.Succeeded)
+            return stamp;
+
+        invitation.ExpiresAt = expiresAt;
+        invitation.SentAt = null;
+        _repo.Update(invitation);
+        await _repo.SaveChangesAsync();
+        return UserOperationResult.Success;
+    }
+
+    public async Task MarkInvitationSentAsync(UserInvitationEntity invitation, DateTimeOffset sentAt)
+    {
+        invitation.SentAt = sentAt;
+        _repo.Update(invitation);
+        await _repo.SaveChangesAsync();
+    }
+
+    public async Task<UserOperationResult> CompleteInvitationAsync(UserEntity user, UserInvitationEntity invitation,
+        string username, string password)
+    {
+        UserOperationResult passwordCheck = await ValidatePasswordAsync(user, password);
+        if (!passwordCheck.Succeeded)
+            return passwordCheck;
+
+        IdentityResult result = await ExecuteAsync(async () =>
+        {
+            try
+            {
+                _repo.Remove(invitation);
+                await _repo.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                _repo.ClearChangeTracker();
+                return IdentityResult.Failed(new IdentityError { Code = "InvitationAlreadyUsed" });
+            }
+
+            await _store.SetUserNameAsync(user, username.Trim(), default);
+            user.PasswordHash = _users.PasswordHasher.HashPassword(user, password);
+            user.SecurityStamp = Guid.NewGuid().ToString("N");
+            return await _users.UpdateAsync(user);
+        });
+
+        return Map(result);
+    }
+
+    public async Task<UserOperationResult> RevokeInvitationAsync(UserEntity user, UserInvitationEntity invitation)
+    {
+        IdentityResult result = await ExecuteAsync(async () =>
+        {
+            _repo.Remove(invitation);
+            await _repo.SaveChangesAsync();
+            return await _users.DeleteAsync(user);
+        });
+
+        return Map(result);
+    }
+
     public bool VerifyPassword(UserEntity user, string? password)
     {
         if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(user.PasswordHash))
@@ -62,25 +154,40 @@ public class UserAccountService
         if (change.Role.HasValue && change.Role.Value != user.Role)
         {
             if (user.Role == UserRole.ADMIN && user.Id == actorId)
-                return new UserOperationResult(UserOperationError.OwnRoleChange, "Role changes for your own account are not allowed.");
+                return new UserOperationResult(UserOperationError.OWN_ROLE_CHANGE, "Role changes for your own account are not allowed.");
 
-            if (user.Role == UserRole.ADMIN && await IsLastAdminAsync(user))
-                return new UserOperationResult(UserOperationError.LastAdmin, "The last administrator cannot lose the role.");
+            if (user.Role == UserRole.ADMIN && await IsLastAdminAsync(user) && !await IsInvitationPendingAsync(user))
+                return new UserOperationResult(UserOperationError.LAST_ADMIN, "The last administrator cannot lose the role.");
         }
 
         if (change.UserName != null)
             await _store.SetUserNameAsync(user, change.UserName, default);
 
+        bool emailChanged = false;
         if (change.Email != null)
+        {
+            string? currentEmail = await _store.GetEmailAsync(user, default);
+            emailChanged = !string.Equals(currentEmail?.Trim() ?? string.Empty, change.Email.Trim(), StringComparison.OrdinalIgnoreCase);
             await _store.SetEmailAsync(user, change.Email, default);
+        }
 
         if (change.Role.HasValue)
             user.Role = change.Role.Value;
+
+        UserInvitationEntity? pendingInvitation = change.Password != null || emailChanged ? await GetInvitationAsync(user.Id) : null;
 
         if (change.Password != null)
         {
             user.PasswordHash = _users.PasswordHasher.HashPassword(user, change.Password);
             user.SecurityStamp = Guid.NewGuid().ToString("N");
+            if (pendingInvitation != null)
+                _repo.Remove(pendingInvitation);
+        }
+        else if (pendingInvitation != null && emailChanged)
+        {
+            user.SecurityStamp = Guid.NewGuid().ToString("N");
+            pendingInvitation.SentAt = null;
+            _repo.Update(pendingInvitation);
         }
 
         return Map(await _users.UpdateAsync(user));
@@ -101,10 +208,14 @@ public class UserAccountService
     public async Task<UserOperationResult> DeleteAsync(UserEntity user, Guid actorId)
     {
         if (user.Role == UserRole.ADMIN && user.Id == actorId)
-            return new UserOperationResult(UserOperationError.OwnAccountDeletion, "Self-deletion is not allowed for admin accounts.");
+            return new UserOperationResult(UserOperationError.OWN_ACCOUNT_DELETION, "Self-deletion is not allowed for admin accounts.");
 
-        if (user.Role == UserRole.ADMIN && await IsLastAdminAsync(user))
-            return new UserOperationResult(UserOperationError.LastAdmin, "The last administrator cannot be deleted.");
+        UserInvitationEntity? invitation = await GetInvitationAsync(user.Id);
+        if (invitation == null && user.Role == UserRole.ADMIN && await IsLastAdminAsync(user))
+            return new UserOperationResult(UserOperationError.LAST_ADMIN, "The last administrator cannot be deleted.");
+
+        if (invitation != null)
+            return await RevokeInvitationAsync(user, invitation);
 
         return Map(await _users.DeleteAsync(user));
     }
@@ -159,7 +270,19 @@ public class UserAccountService
 
     private async Task<bool> IsLastAdminAsync(UserEntity user)
     {
-        return !await _repo.Query<UserEntity>().AnyAsync(x => x.Role == UserRole.ADMIN && x.Id != user.Id);
+        IQueryable<UserInvitationEntity> pending = _repo.Query<UserInvitationEntity>();
+        return !await _repo.Query<UserEntity>().AnyAsync(x =>
+            x.Role == UserRole.ADMIN && x.Id != user.Id && !pending.Any(i => i.UserId == x.Id));
+    }
+
+    public async Task<bool> IsInvitationPendingAsync(UserEntity user)
+    {
+        return await _repo.Query<UserInvitationEntity>().AnyAsync(x => x.UserId == user.Id);
+    }
+
+    private static string GenerateUnusablePassword()
+    {
+        return Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)) + "aA1!";
     }
 
     private async Task<IdentityResult> ExecuteAsync(Func<Task<IdentityResult>> action)
@@ -183,12 +306,12 @@ public class UserAccountService
         IdentityError error = result.Errors.First();
         UserOperationError mapped = error.Code switch
         {
-            "InvalidUserName" => UserOperationError.InvalidUserName,
-            "InvalidEmail" => UserOperationError.InvalidEmail,
-            UniVereinPasswordValidator.ErrorCode => UserOperationError.InvalidPassword,
-            "DuplicateUserName" => UserOperationError.DuplicateUserName,
-            "DuplicateEmail" => UserOperationError.DuplicateEmail,
-            _ => UserOperationError.Failed
+            "InvalidUserName" => UserOperationError.INVALID_USER_NAME,
+            "InvalidEmail" => UserOperationError.INVALID_EMAIL,
+            UniVereinPasswordValidator.ErrorCode => UserOperationError.INVALID_PASSWORD,
+            "DuplicateUserName" => UserOperationError.DUPLICATE_USER_NAME,
+            "DuplicateEmail" => UserOperationError.DUPLICATE_EMAIL,
+            _ => UserOperationError.FAILED
         };
 
         return new UserOperationResult(mapped, error.Description);

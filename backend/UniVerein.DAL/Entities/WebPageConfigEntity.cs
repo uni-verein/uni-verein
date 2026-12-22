@@ -13,4 +13,10 @@ public class WebPageConfigEntity : TenantScopedEntity
 
     [Column("public_base_url")]
     public string? PublicBaseUrl { get; set; }
+
+    [Column("primary_color")]
+    public string? PrimaryColor { get; set; }
+
+    [Column("sidebar_color")]
+    public string? SidebarColor { get; set; }
 }

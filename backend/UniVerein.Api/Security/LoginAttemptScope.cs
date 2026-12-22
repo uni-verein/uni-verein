@@ -2,9 +2,9 @@ namespace UniVerein.Api.Security;
 
 public enum LoginAttemptScope
 {
-    Login,
-    TwoFactorLogin,
-    TwoFactorSetup,
-    TwoFactorEnable,
-    TwoFactorDisable
+    LOGIN,
+    TWO_FACTOR_LOGIN,
+    TWO_FACTOR_SETUP,
+    TWO_FACTOR_ENABLE,
+    TWO_FACTOR_DISABLE
 }

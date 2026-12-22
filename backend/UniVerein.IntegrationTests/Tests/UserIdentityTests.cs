@@ -212,8 +212,8 @@ public class UserIdentityTests : IntegrationTestBase
             (accounts, loaded) => accounts.UpdateAsync(loaded, new UserChange(null, null, null, UserRole.USER), someoneElse));
 
         // Assert
-        deleted.Error.ShouldBe(UserOperationError.LastAdmin);
-        demoted.Error.ShouldBe(UserOperationError.LastAdmin);
+        deleted.Error.ShouldBe(UserOperationError.LAST_ADMIN);
+        demoted.Error.ShouldBe(UserOperationError.LAST_ADMIN);
         (await WithUserAsync(TenantEntity.DefaultId, admin.Id, (_, loaded) => Task.FromResult(loaded.Role))).ShouldBe(UserRole.ADMIN);
     }
 
@@ -230,7 +230,7 @@ public class UserIdentityTests : IntegrationTestBase
             (accounts, loaded) => accounts.UpdateAsync(loaded, new UserChange(null, null, null, UserRole.USER), admin.Id));
 
         // Assert
-        deleted.Error.ShouldBe(UserOperationError.OwnAccountDeletion);
+        deleted.Error.ShouldBe(UserOperationError.OWN_ACCOUNT_DELETION);
         demoted.Succeeded.ShouldBeFalse();
     }
 
