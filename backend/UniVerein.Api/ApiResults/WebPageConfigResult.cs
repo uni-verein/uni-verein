@@ -15,6 +15,12 @@ public class WebPageConfigResult
     [JsonPropertyName("logo")]
     public string Logo { get; set; } = "";
 
+    [JsonPropertyName("primaryColor")]
+    public string? PrimaryColor { get; set; }
+
+    [JsonPropertyName("sidebarColor")]
+    public string? SidebarColor { get; set; }
+
     [JsonPropertyName("demo")]
     public bool Demo { get; set; }
 

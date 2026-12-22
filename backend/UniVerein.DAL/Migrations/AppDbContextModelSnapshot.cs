@@ -676,6 +676,40 @@ namespace UniVerein.DAL.Migrations
                     b.ToTable("CreditorConfigs");
                 });
 
+            modelBuilder.Entity("UniVerein.DAL.Entities.DataProtectionKeyEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("FriendlyName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("friendly_name");
+
+                    b.Property<string>("Xml")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("xml");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FriendlyName")
+                        .IsUnique();
+
+                    b.ToTable("DataProtectionKeys");
+                });
+
             modelBuilder.Entity("UniVerein.DAL.Entities.EnrollFormSettingsEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1933,6 +1967,48 @@ namespace UniVerein.DAL.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("UniVerein.DAL.Entities.UserInvitationEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex(new[] { "UserId" }, "IX_UserInvitations_user_id_active")
+                        .IsUnique()
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.ToTable("UserInvitations");
+                });
+
             modelBuilder.Entity("UniVerein.DAL.Entities.UserRecoveryCodeEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2041,9 +2117,17 @@ namespace UniVerein.DAL.Migrations
                         .HasColumnType("text")
                         .HasColumnName("page_name");
 
+                    b.Property<string>("PrimaryColor")
+                        .HasColumnType("text")
+                        .HasColumnName("primary_color");
+
                     b.Property<string>("PublicBaseUrl")
                         .HasColumnType("text")
                         .HasColumnName("public_base_url");
+
+                    b.Property<string>("SidebarColor")
+                        .HasColumnType("text")
+                        .HasColumnName("sidebar_color");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -2489,6 +2573,23 @@ namespace UniVerein.DAL.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("UniVerein.DAL.Entities.UserInvitationEntity", b =>
+                {
+                    b.HasOne("UniVerein.DAL.Entities.TenantEntity", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("UniVerein.DAL.Entities.UserEntity", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("UniVerein.DAL.Entities.UserRecoveryCodeEntity", b =>

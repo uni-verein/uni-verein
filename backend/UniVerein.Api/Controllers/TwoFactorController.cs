@@ -61,18 +61,18 @@ public class TwoFactorController : ControllerBase
                 errorMessage: "Two-factor authentication is already enabled.",
                 moreInfo: "Disable two-factor authentication before setting it up again."));
 
-        ActionResult? blocked = CheckLockout(LoginAttemptScope.TwoFactorSetup, user);
+        ActionResult? blocked = CheckLockout(LoginAttemptScope.TWO_FACTOR_SETUP, user);
         if (blocked != null)
             return blocked;
 
         if (!_accounts.VerifyPassword(user, request.Password))
         {
-            RegisterFailure(LoginAttemptScope.TwoFactorSetup, user);
+            RegisterFailure(LoginAttemptScope.TWO_FACTOR_SETUP, user);
             Log.Warning("TwoFactorController: SetupAsync -> Wrong password for user {UserId}.", user.Id);
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Password is incorrect."));
         }
 
-        ResetFailures(LoginAttemptScope.TwoFactorSetup, user);
+        ResetFailures(LoginAttemptScope.TWO_FACTOR_SETUP, user);
 
         string secret = TwoFactorService.GenerateSecret();
         await _twoFactor.StoreSecretAsync(user, secret);
@@ -97,14 +97,14 @@ public class TwoFactorController : ControllerBase
         if (user.TotpEnabled || string.IsNullOrEmpty(user.TotpSecret))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Start the two-factor setup first."));
 
-        ActionResult? blocked = CheckLockout(LoginAttemptScope.TwoFactorEnable, user);
+        ActionResult? blocked = CheckLockout(LoginAttemptScope.TWO_FACTOR_ENABLE, user);
         if (blocked != null)
             return blocked;
 
         string secret = (await _twoFactor.ReadSecretAsync(user))!;
         if (!_twoFactor.TryVerifyCode(secret, request.Code, null, out long step))
         {
-            RegisterFailure(LoginAttemptScope.TwoFactorEnable, user);
+            RegisterFailure(LoginAttemptScope.TWO_FACTOR_ENABLE, user);
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "The code is incorrect."));
         }
 
@@ -116,7 +116,7 @@ public class TwoFactorController : ControllerBase
             return FailureFor(enabled);
 
         await _jwt.IssueSessionAsync(HttpContext, user);
-        ResetFailures(LoginAttemptScope.TwoFactorEnable, user);
+        ResetFailures(LoginAttemptScope.TWO_FACTOR_ENABLE, user);
 
         await _auditService.LogAsync(AuditLogActions.TWO_FACTOR_ENABLE, nameof(UserEntity), new { UserId = user.Id });
         Log.Information("TwoFactorController: EnableAsync -> User {UserId} enabled two-factor authentication.", user.Id);
@@ -134,7 +134,7 @@ public class TwoFactorController : ControllerBase
         if (!user.TotpEnabled || string.IsNullOrEmpty(user.TotpSecret))
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Two-factor authentication is not enabled."));
 
-        ActionResult? blocked = CheckLockout(LoginAttemptScope.TwoFactorDisable, user);
+        ActionResult? blocked = CheckLockout(LoginAttemptScope.TWO_FACTOR_DISABLE, user);
         if (blocked != null)
             return blocked;
 
@@ -144,7 +144,7 @@ public class TwoFactorController : ControllerBase
                       || (await _users.RedeemTwoFactorRecoveryCodeAsync(user, request.Code ?? string.Empty)).Succeeded;
         if (!passwordOk || !codeOk)
         {
-            RegisterFailure(LoginAttemptScope.TwoFactorDisable, user);
+            RegisterFailure(LoginAttemptScope.TWO_FACTOR_DISABLE, user);
             Log.Warning("TwoFactorController: DisableAsync -> Wrong password or code for user {UserId}.", user.Id);
             return BadRequest(new ApiResults.ErrorResults.BadRequestResult(moreInfo: "Password or code is incorrect."));
         }
@@ -154,7 +154,7 @@ public class TwoFactorController : ControllerBase
             return FailureFor(disabled);
 
         await _jwt.IssueSessionAsync(HttpContext, user);
-        ResetFailures(LoginAttemptScope.TwoFactorDisable, user);
+        ResetFailures(LoginAttemptScope.TWO_FACTOR_DISABLE, user);
 
         await _auditService.LogAsync(AuditLogActions.TWO_FACTOR_DISABLE, nameof(UserEntity), new { UserId = user.Id });
         Log.Information("TwoFactorController: DisableAsync -> User {UserId} disabled two-factor authentication.", user.Id);

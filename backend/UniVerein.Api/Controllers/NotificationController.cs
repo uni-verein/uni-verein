@@ -141,7 +141,7 @@ public class NotificationController : ControllerBase
     }
 
     [Authorize(Roles = nameof(UserRole.ADMIN))]
-    [RequiresFeature(Feature.VersionCheck)]
+    [RequiresFeature(Feature.VERSION_CHECK)]
     [HttpGet("firmware-update")]
     public async Task<ActionResult<FirmwareUpdateResult>> GetAsync()
     {

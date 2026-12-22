@@ -62,10 +62,8 @@ test.describe('Link – Configure', () => {
     await backend.deleteLinkSettings();
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await expect(
-      page.getByRole('button', { name: 'Externe Links konfigurieren', exact: true }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Externe Links konfigurieren', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Externe Links', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Externe Links', exact: true }).click();
     await expect(
       page.getByRole('heading', { name: 'Externe Links konfigurieren', exact: true }),
     ).toBeVisible();
@@ -88,10 +86,8 @@ test.describe('Link – Configure', () => {
     await backend.deleteLinkSettings();
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await expect(
-      page.getByRole('button', { name: 'Externe Links konfigurieren', exact: true }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Externe Links konfigurieren', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Externe Links', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Externe Links', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Link hinzufügen' })).toBeVisible();
     await page.getByRole('button', { name: 'Link hinzufügen' }).click();
 
@@ -137,10 +133,8 @@ test.describe('Link – Configure', () => {
     });
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await expect(
-      page.getByRole('button', { name: 'Externe Links konfigurieren', exact: true }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Externe Links konfigurieren', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Externe Links', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Externe Links', exact: true }).click();
     await page.getByRole('button', { name: 'Bearbeiten' }).click();
 
     await page.getByRole('textbox', { name: 'Linkadresse' }).fill('http://localhost:8080');
@@ -176,10 +170,8 @@ test.describe('Link – Configure', () => {
     await openDashboard(page, tc.get().token);
 
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await expect(
-      page.getByRole('button', { name: 'Externe Links konfigurieren', exact: true }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Externe Links konfigurieren', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Externe Links', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Externe Links', exact: true }).click();
 
     await expect(page.getByRole('cell', { name: 'http://localhost:' })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Dateien' })).toBeVisible();

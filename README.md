@@ -123,10 +123,10 @@ Use this unless you already terminate TLS in front of this stack.
 1. **Download config & installation files**
 
 ```bash
-curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.12.0/nginx.conf
-curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.12.0/Caddyfile
-curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.12.0/docker-compose-ini.yml
-curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.12.0/docker-compose-tls.yml
+curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.13.0/nginx.conf
+curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.13.0/Caddyfile
+curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.13.0/docker-compose-ini.yml
+curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.13.0/docker-compose-tls.yml
 ```
 
 2. **Create .env and secrets**
@@ -168,9 +168,9 @@ it doesn't come up, check `docker compose -f docker-compose-tls.yml logs caddy`.
 1. **Download config & installation files**
 
 ```bash
-curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.12.0/nginx.conf
-curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.12.0/docker-compose-ini.yml
-curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.12.0/docker-compose-prod-image.yml
+curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.13.0/nginx.conf
+curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.13.0/docker-compose-ini.yml
+curl -O https://raw.githubusercontent.com/uni-verein/uni-verein/refs/tags/1.13.0/docker-compose-prod-image.yml
 ```
 
 2. **Create .env and secrets**
@@ -281,11 +281,13 @@ Contributions are what make the open source community such an amazing place to l
 
 1. Fork the project
 2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
+3. Commit your changes with a sign-off (`git commit -s -m 'Add some AmazingFeature'`, see [DCO](CONTRIBUTING.md#-sign-your-commits-dco))
 4. Push to the branch (`git push origin feature/AmazingFeature`)
 5. Open a Pull Request
 
 Please read our [CONTRIBUTING.md](CONTRIBUTING.md) for details on our code of conduct and the process for submitting pull requests.
+
+Uni-verein is open core: this repository is the core, a private extension for managed operation is planned. See [docs/open-core.md](docs/open-core.md) for what that means for contributors.
 
 ---
 
@@ -300,6 +302,8 @@ Please read our [CONTRIBUTING.md](CONTRIBUTING.md) for details on our code of co
 ## 📜 License
 
 Distributed under the **[Apache-2.0 license](LICENSE)**. See [`LICENSE`](LICENSE) for more information.
+
+The name "uni-verein" and its logo are not part of the license, see [TRADEMARK.md](TRADEMARK.md).
 
 ---
 

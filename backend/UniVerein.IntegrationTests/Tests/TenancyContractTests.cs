@@ -58,7 +58,7 @@ public class TenancyContractTests : IntegrationTestBase
     public void TheHost_InManagedWithoutAResolverOfItsOwn_DoesNotStart()
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = Factory.WithEditionOnly(Edition.Managed);
+        using WebApplicationFactory<Startup> factory = Factory.WithEditionOnly(Edition.MANAGED);
 
         // Act
         Action act = () => factory.CreateClient();
@@ -71,12 +71,12 @@ public class TenancyContractTests : IntegrationTestBase
     public async Task TheHost_InManagedWithAResolverOfItsOwn_Starts()
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = Factory.WithEdition(Edition.Managed);
+        using WebApplicationFactory<Startup> factory = Factory.WithEdition(Edition.MANAGED);
         HttpClient client = factory.CreateClient();
         client.DefaultRequestHeaders.Host = "localhost";
 
         // Act
-        HttpResponseMessage response = await client.GetAsync("/setup/status");
+        HttpResponseMessage response = await client.GetAsync("/auth/password-reset/status");
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);

@@ -13,6 +13,7 @@ import { UUIDTypes } from 'uuid';
 import { api } from '../api';
 import { ConfirmDialog } from '../components/dialogs/ConfirmDialog';
 import ClubSettingsTab from '../components/ClubSettingsTab';
+import AppearanceSettingsTab from '../components/appearance/AppearanceSettingsTab';
 import SelfEnrollmentSettingsTab from '../components/SelfEnrollmentSettingsTab';
 import { useConfirm } from '../hooks/useConfirm';
 import { useSnackbar } from '../hooks/useSnackbar';
@@ -40,7 +41,7 @@ export default function GeneralConfig() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [config, setConfig] = useState<WebPageConfigState>(EMPTY_CONFIG);
   const [mailConfigured, setMailConfigured] = useState(false);
-  const [activeTab, setActiveTab] = useState<'club' | 'selfEnrollment'>('club');
+  const [activeTab, setActiveTab] = useState<'club' | 'appearance' | 'selfEnrollment'>('club');
 
   const loadConfig = useCallback(async () => {
     try {
@@ -135,6 +136,7 @@ export default function GeneralConfig() {
           allowScrollButtonsMobile
         >
           <Tab value="club" label={t('pages.generalConfig.tabs.club')} />
+          <Tab value="appearance" label={t('pages.generalConfig.tabs.appearance')} />
           <Tab value="selfEnrollment" label={t('pages.generalConfig.tabs.selfEnrollment')} />
         </Tabs>
       </Paper>
@@ -152,6 +154,10 @@ export default function GeneralConfig() {
           onReset={() => config.id !== undefined && handleReset(config.id)}
           onError={setApiError}
         />
+      </Box>
+
+      <Box sx={{ display: activeTab === 'appearance' ? 'block' : 'none' }}>
+        <AppearanceSettingsTab config={config} onSaved={handleSaved} onError={setApiError} />
       </Box>
 
       <Box sx={{ display: activeTab === 'selfEnrollment' ? 'block' : 'none' }}>

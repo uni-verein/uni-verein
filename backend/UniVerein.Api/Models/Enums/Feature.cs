@@ -2,6 +2,6 @@ namespace UniVerein.Api.Models.Enums;
 
 public enum Feature
 {
-    Backup,
-    VersionCheck
+    BACKUP,
+    VERSION_CHECK
 }

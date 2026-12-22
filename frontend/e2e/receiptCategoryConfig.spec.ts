@@ -56,7 +56,7 @@ test.describe('Receipt category config page', () => {
   test('Open receipt category config page', async ({ page }) => {
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await page.getByRole('button', { name: 'Belegkategorien verwalten', exact: true }).click();
+    await page.getByRole('button', { name: 'Belegkategorien', exact: true }).click();
 
     await expect(page.getByRole('heading', { name: 'Belegkategorien verwalten' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Name' })).toBeVisible();
@@ -66,7 +66,7 @@ test.describe('Receipt category config page', () => {
   test('Create receipt category', async ({ page }) => {
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await page.getByRole('button', { name: 'Belegkategorien verwalten', exact: true }).click();
+    await page.getByRole('button', { name: 'Belegkategorien', exact: true }).click();
     await page.getByRole('button', { name: 'Neue Belegkategorie' }).click();
 
     await expect(page.getByRole('heading', { name: 'Neue Belegkategorie' })).toBeVisible();
@@ -86,7 +86,7 @@ test.describe('Receipt category config page', () => {
     await backend.createReceiptCategory('Duplicate Category');
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await page.getByRole('button', { name: 'Belegkategorien verwalten', exact: true }).click();
+    await page.getByRole('button', { name: 'Belegkategorien', exact: true }).click();
     await page.getByRole('button', { name: 'Neue Belegkategorie' }).click();
     await page.getByRole('textbox', { name: 'Name' }).fill('Duplicate Category');
     await page.getByRole('button', { name: 'Speichern' }).click();
@@ -102,7 +102,7 @@ test.describe('Receipt category config page', () => {
     await backend.createReceiptCategory('To Delete');
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await page.getByRole('button', { name: 'Belegkategorien verwalten', exact: true }).click();
+    await page.getByRole('button', { name: 'Belegkategorien', exact: true }).click();
 
     await expect(page.getByRole('cell', { name: 'To Delete' })).toBeVisible();
     await page.getByRole('row', { name: 'To Delete' }).getByLabel('Löschen').click();
@@ -121,7 +121,7 @@ test.describe('Receipt category config page', () => {
 
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await page.getByRole('button', { name: 'Belegkategorien verwalten', exact: true }).click();
+    await page.getByRole('button', { name: 'Belegkategorien', exact: true }).click();
     await page.getByRole('row', { name: category.name }).getByLabel('Löschen').click();
     await page.getByRole('button', { name: 'Löschen', exact: true }).click();
 
@@ -154,7 +154,7 @@ test.describe('Receipt category config page as financial manager', () => {
   test('Create and delete receipt category', async ({ page }) => {
     await openDashboard(page, tc.get().token);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await page.getByRole('button', { name: 'Belegkategorien verwalten', exact: true }).click();
+    await page.getByRole('button', { name: 'Belegkategorien', exact: true }).click();
     await page.getByRole('button', { name: 'Neue Belegkategorie' }).click();
     await page.getByRole('textbox', { name: 'Name' }).fill('Büromaterial');
     await page.getByRole('button', { name: 'Speichern' }).click();

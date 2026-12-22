@@ -27,21 +27,21 @@ public class EditionTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData(null, null, Edition.Standalone)]
-    [InlineData("", "", Edition.Standalone)]
-    [InlineData("Standalone", null, Edition.Standalone)]
-    [InlineData("standalone", "false", Edition.Standalone)]
-    [InlineData(null, "false", Edition.Standalone)]
-    [InlineData(null, "0", Edition.Standalone)]
-    [InlineData(null, "off", Edition.Standalone)]
-    [InlineData(null, "true", Edition.Demo)]
-    [InlineData(null, "1", Edition.Demo)]
-    [InlineData(null, "yes", Edition.Demo)]
-    [InlineData(null, "on", Edition.Demo)]
-    [InlineData(null, "nonsense", Edition.Demo)]
-    [InlineData("Standalone", "true", Edition.Demo)]
-    [InlineData("Demo", null, Edition.Demo)]
-    [InlineData(" demo ", null, Edition.Demo)]
+    [InlineData(null, null, Edition.STANDALONE)]
+    [InlineData("", "", Edition.STANDALONE)]
+    [InlineData("Standalone", null, Edition.STANDALONE)]
+    [InlineData("standalone", "false", Edition.STANDALONE)]
+    [InlineData(null, "false", Edition.STANDALONE)]
+    [InlineData(null, "0", Edition.STANDALONE)]
+    [InlineData(null, "off", Edition.STANDALONE)]
+    [InlineData(null, "true", Edition.DEMO)]
+    [InlineData(null, "1", Edition.DEMO)]
+    [InlineData(null, "yes", Edition.DEMO)]
+    [InlineData(null, "on", Edition.DEMO)]
+    [InlineData(null, "nonsense", Edition.DEMO)]
+    [InlineData("Standalone", "true", Edition.DEMO)]
+    [InlineData("Demo", null, Edition.DEMO)]
+    [InlineData(" demo ", null, Edition.DEMO)]
     public void EditionInfo_FromConfiguration_KeepsTheBehaviorOfTheDemoSwitch(string? edition, string? demo, Edition expected)
     {
         // Arrange
@@ -99,14 +99,14 @@ public class EditionTests : IntegrationTestBase
             .Build();
         ServiceCollection services = new();
         services.AddSingleton(configuration);
-        services.AddEditions(new EditionInfo(Edition.Managed));
+        services.AddEditions(new EditionInfo(Edition.MANAGED));
 
         // Act
         using ServiceProvider provider = services.BuildServiceProvider();
 
         // Assert
-        provider.GetRequiredService<IEditionInfo>().Edition.ShouldBe(Edition.Managed);
-        provider.GetRequiredService<IFeatureGate>().IsAvailable(Feature.Backup).ShouldBeFalse();
+        provider.GetRequiredService<IEditionInfo>().Edition.ShouldBe(Edition.MANAGED);
+        provider.GetRequiredService<IFeatureGate>().IsAvailable(Feature.BACKUP).ShouldBeFalse();
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public class EditionTests : IntegrationTestBase
     {
         // Arrange
         using WebApplicationFactory<Startup> factory = Factory.WithWebHostBuilder(builder =>
-            builder.UseSetting(EditionInfo.ConfigKey, nameof(Edition.Managed)));
+            builder.UseSetting(EditionInfo.ConfigKey, nameof(Edition.MANAGED)));
 
         // Act
         Action act = () => factory.CreateClient();
@@ -143,12 +143,12 @@ public class EditionTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData(Edition.Standalone, Feature.Backup, FeatureState.Available)]
-    [InlineData(Edition.Standalone, Feature.VersionCheck, FeatureState.Available)]
-    [InlineData(Edition.Demo, Feature.Backup, FeatureState.DisabledInDemo)]
-    [InlineData(Edition.Demo, Feature.VersionCheck, FeatureState.Available)]
-    [InlineData(Edition.Managed, Feature.Backup, FeatureState.Unavailable)]
-    [InlineData(Edition.Managed, Feature.VersionCheck, FeatureState.Unavailable)]
+    [InlineData(Edition.STANDALONE, Feature.BACKUP, FeatureState.AVAILABLE)]
+    [InlineData(Edition.STANDALONE, Feature.VERSION_CHECK, FeatureState.AVAILABLE)]
+    [InlineData(Edition.DEMO, Feature.BACKUP, FeatureState.DISABLED_IN_DEMO)]
+    [InlineData(Edition.DEMO, Feature.VERSION_CHECK, FeatureState.AVAILABLE)]
+    [InlineData(Edition.MANAGED, Feature.BACKUP, FeatureState.UNAVAILABLE)]
+    [InlineData(Edition.MANAGED, Feature.VERSION_CHECK, FeatureState.UNAVAILABLE)]
     public void FeatureGate_ResolvesTheStateOfEveryFeatureForEveryEdition(Edition edition, Feature feature, FeatureState expected)
     {
         // Arrange
@@ -159,13 +159,13 @@ public class EditionTests : IntegrationTestBase
 
         // Assert
         state.ShouldBe(expected);
-        gate.IsAvailable(feature).ShouldBe(expected == FeatureState.Available);
+        gate.IsAvailable(feature).ShouldBe(expected == FeatureState.AVAILABLE);
     }
 
     [Theory]
-    [InlineData(Edition.Standalone, new[] { "backup", "versionCheck" })]
-    [InlineData(Edition.Demo, new[] { "backup", "versionCheck" })]
-    [InlineData(Edition.Managed, new string[0])]
+    [InlineData(Edition.STANDALONE, new[] { "BACKUP", "VERSION_CHECK" })]
+    [InlineData(Edition.DEMO, new[] { "BACKUP", "VERSION_CHECK" })]
+    [InlineData(Edition.MANAGED, new string[0])]
     public void FeatureGate_ListsTheOfferedCapabilities(Edition edition, string[] expected)
     {
         FeatureGate gate = new(new EditionInfo(edition));
@@ -178,7 +178,7 @@ public class EditionTests : IntegrationTestBase
     {
         typeof(UniVerein.Api.Controllers.BackupController)
             .GetCustomAttributes(typeof(RequiresFeatureAttribute), inherit: false)
-            .Cast<RequiresFeatureAttribute>().Single().Feature.ShouldBe(Feature.Backup);
+            .Cast<RequiresFeatureAttribute>().Single().Feature.ShouldBe(Feature.BACKUP);
         typeof(UniVerein.Api.Controllers.TwoFactorController)
             .GetCustomAttributes(typeof(DisabledInDemoAttribute), inherit: false).Length.ShouldBe(1);
         typeof(UniVerein.Api.Controllers.TwoFactorController)
@@ -188,12 +188,12 @@ public class EditionTests : IntegrationTestBase
     [Fact]
     public void TwoFactor_IsNotAFeatureOfTheEditions()
     {
-        Enum.GetNames<Feature>().ShouldBe(["Backup", "VersionCheck"]);
+        Enum.GetNames<Feature>().ShouldBe(["BACKUP", "VERSION_CHECK"]);
     }
 
     [Theory]
-    [InlineData(Edition.Standalone)]
-    [InlineData(Edition.Managed)]
+    [InlineData(Edition.STANDALONE)]
+    [InlineData(Edition.MANAGED)]
     public async Task TwoFactor_IsAvailableOutsideTheDemo(Edition edition)
     {
         // Arrange
@@ -220,7 +220,7 @@ public class EditionTests : IntegrationTestBase
         // Assert
         config.ShouldNotBeNull();
         config.Demo.ShouldBeFalse();
-        config.Capabilities.ShouldBe(["backup", "versionCheck"]);
+        config.Capabilities.ShouldBe(["BACKUP", "VERSION_CHECK"]);
     }
 
     [Fact]
@@ -228,7 +228,7 @@ public class EditionTests : IntegrationTestBase
     {
         // Arrange
         await CreateWebPageConfigAsync();
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.Demo);
+        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.DEMO);
 
         // Act
         WebPageConfigResult? config = await factory.CreateClient().GetFromJsonAsync<WebPageConfigResult>("/web-page-config");
@@ -236,7 +236,7 @@ public class EditionTests : IntegrationTestBase
         // Assert
         config.ShouldNotBeNull();
         config.Demo.ShouldBeTrue();
-        config.Capabilities.ShouldContain("backup");
+        config.Capabilities.ShouldContain("BACKUP");
     }
 
     [Theory]
@@ -245,7 +245,7 @@ public class EditionTests : IntegrationTestBase
     public async Task Demo_AnswersTheBackupWithForbiddenAndTheDemoErrorCode(string url)
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.Demo);
+        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.DEMO);
 
         // Act
         HttpResponseMessage response = await CreateAdminClient(factory).GetAsync(url);
@@ -261,7 +261,7 @@ public class EditionTests : IntegrationTestBase
     public async Task Demo_AnswersTwoFactorWithForbiddenAndTheDemoErrorCode()
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.Demo);
+        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.DEMO);
 
         // Act
         HttpResponseMessage response = await CreateAdminClient(factory).PostAsync("/users/account/2fa/setup", null);
@@ -280,7 +280,7 @@ public class EditionTests : IntegrationTestBase
     public async Task Managed_DoesNotMapTheBackupEndpoints(string method, string url)
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.Managed);
+        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.MANAGED);
         HttpClient client = CreateAdminClient(factory);
         using HttpRequestMessage request = new(new HttpMethod(method), url);
         if (method == "POST")
@@ -302,7 +302,7 @@ public class EditionTests : IntegrationTestBase
     {
         // Arrange
         await CreateWebPageConfigAsync();
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.Managed);
+        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.MANAGED);
 
         // Act
         WebPageConfigResult? config = await factory.CreateClient().GetFromJsonAsync<WebPageConfigResult>("/web-page-config");
@@ -317,7 +317,7 @@ public class EditionTests : IntegrationTestBase
     public async Task Managed_AnswersTheVersionCheckNotificationWithNotFound()
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.Managed);
+        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.MANAGED);
 
         // Act
         HttpResponseMessage response = await CreateAdminClient(factory).GetAsync("/notifications/firmware-update");
@@ -330,7 +330,7 @@ public class EditionTests : IntegrationTestBase
     public async Task Managed_StillServesTheOtherEndpoints()
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.Managed);
+        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.MANAGED);
 
         // Act
         HttpResponseMessage response = await CreateAdminClient(factory).GetAsync("/notifications/unread-count");
@@ -351,7 +351,7 @@ public class EditionTests : IntegrationTestBase
 
     private WebApplicationFactory<Startup> CreateFactory(Edition edition)
     {
-        return edition == Edition.Managed
+        return edition == Edition.MANAGED
             ? Factory.WithEdition(edition)
             : Factory.WithWebHostBuilder(builder => builder.UseSetting(EditionInfo.ConfigKey, edition.ToString()));
     }

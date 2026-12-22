@@ -118,7 +118,7 @@ public class EnrollFormSettingsController : ControllerBase
     private string ResolvePublicBaseUrl()
     {
         string? tenantHost = HttpContext.GetTenantResolution()?.Host;
-        return _edition.Edition == Edition.Managed && tenantHost != null
+        return _edition.Edition == Edition.MANAGED && tenantHost != null
             ? $"https://{tenantHost}"
             : $"{Request.Scheme}://{Request.Host}";
     }

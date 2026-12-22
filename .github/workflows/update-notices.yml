@@ -91,6 +91,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add backend/THIRD-PARTY-NOTICES.md frontend/THIRD-PARTY-NOTICES.md
-          git diff --staged --quiet || git commit -m "chore: update third-party notices [automated]"
+          git diff --staged --quiet || git commit -m "chore: update third-party notices [automated]" -s
           git pull --rebase
           git push

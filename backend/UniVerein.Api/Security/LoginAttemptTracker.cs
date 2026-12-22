@@ -23,7 +23,7 @@ public class LoginAttemptTracker
         _timeProvider = timeProvider;
     }
 
-    public TimeSpan? GetRemainingLockout(string username, string clientIp, LoginAttemptScope scope = LoginAttemptScope.Login)
+    public TimeSpan? GetRemainingLockout(string username, string clientIp, LoginAttemptScope scope = LoginAttemptScope.LOGIN)
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
         if (_attempts.TryGetValue(BuildKey(username, clientIp, scope), out LoginAttempt? attempt)
@@ -35,7 +35,7 @@ public class LoginAttemptTracker
         return null;
     }
 
-    public void RegisterFailure(string username, string clientIp, LoginAttemptScope scope = LoginAttemptScope.Login)
+    public void RegisterFailure(string username, string clientIp, LoginAttemptScope scope = LoginAttemptScope.LOGIN)
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
         PurgeExpired(now);
@@ -53,7 +53,7 @@ public class LoginAttemptTracker
             (_, existing) => NextAttempt(existing.FailedAttempts, existing.LastFailedAttempt, now));
     }
 
-    public void Reset(string username, string clientIp, LoginAttemptScope scope = LoginAttemptScope.Login)
+    public void Reset(string username, string clientIp, LoginAttemptScope scope = LoginAttemptScope.LOGIN)
     {
         _attempts.TryRemove(BuildKey(username, clientIp, scope), out _);
     }

@@ -32,7 +32,7 @@ export function CalendarCategoryDialog({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
   const [name, setName] = useState(category?.name ?? '');
-  const [color, setColor] = useState(category?.color ?? '#2563eb');
+  const [color, setColor] = useState(category?.color ?? '#3d6be0');
   const [isPublic, setIsPublic] = useState(category?.isPublic ?? false);
   const [error, setError] = useState<string | undefined>();
   const setSnackbar = useSnackbar();

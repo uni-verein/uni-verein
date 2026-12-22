@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using UniVerein.Api.ApiRequests;
 using UniVerein.Api.ApiResults;
+using UniVerein.Api.Editions;
 using UniVerein.Api.Exceptions;
 using UniVerein.Api.Models.Enums;
 using UniVerein.Api.Security;
@@ -27,6 +28,7 @@ namespace UniVerein.Api.Controllers;
 
 [ApiController]
 [Route("setup")]
+[UnavailableInEdition(Edition.MANAGED)]
 [EnableCors("AllowFrontend")]
 public class SetupController : ControllerBase
 {
@@ -90,7 +92,7 @@ public class SetupController : ControllerBase
                 return AlreadySetUp();
 
             (UserOperationResult created, user) = await _accounts.CreateAsync(request.Username, request.Email, request.Password, UserRole.ADMIN);
-            if (created.Error is UserOperationError.DuplicateUserName or UserOperationError.DuplicateEmail)
+            if (created.Error is UserOperationError.DUPLICATE_USER_NAME or UserOperationError.DUPLICATE_EMAIL)
                 return AlreadySetUp();
 
             if (!created.Succeeded)

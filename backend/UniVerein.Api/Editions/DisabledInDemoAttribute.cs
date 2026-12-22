@@ -26,7 +26,7 @@ public class DisabledInDemoAttribute : Attribute, IAsyncResourceFilter
     public async Task OnResourceExecutionAsync(ResourceExecutingContext context, ResourceExecutionDelegate next)
     {
         IEditionInfo edition = context.HttpContext.RequestServices.GetRequiredService<IEditionInfo>();
-        if (edition.Edition == Edition.Demo)
+        if (edition.Edition == Edition.DEMO)
         {
             context.Result = CreateForbiddenResult();
             return;

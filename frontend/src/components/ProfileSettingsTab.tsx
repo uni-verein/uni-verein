@@ -22,7 +22,9 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import LockResetIcon from '@mui/icons-material/LockReset';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
-import { api } from '../api';
+import ForwardToInboxIcon from '@mui/icons-material/ForwardToInbox';
+import CancelScheduleSendIcon from '@mui/icons-material/CancelScheduleSend';
+import { api, resendInvitation, revokeInvitation } from '../api';
 import { Role, User, UserManagementProps } from '../types';
 import { UUIDTypes } from 'uuid';
 import { ConfirmDialog } from './dialogs/ConfirmDialog';
@@ -125,6 +127,54 @@ export function ProfileSettingsTab({
     }
   };
 
+  const handleResendInvitation = async (id: UUIDTypes) => {
+    try {
+      const response = await resendInvitation(id.toString());
+      if (!response.ok) throw new Error('API Error');
+      const updated: User = await response.json();
+      setUserCreateOrUpdate({
+        status: updated.invitation?.mailSent ? 'success' : 'error',
+        message: updated.invitation?.mailSent
+          ? t('pages.userManagement.snackbar.invitationSent')
+          : t('pages.userManagement.snackbar.invitationMailFailed'),
+      });
+      await loadUsers();
+    } catch {
+      setUserCreateOrUpdate({
+        status: 'error',
+        message: t('pages.userManagement.snackbar.invitationResendFailed'),
+      });
+    }
+  };
+
+  const handleRevokeInvitation = async (id: UUIDTypes) => {
+    setConfirmDialog({
+      message: t('pages.userManagement.confirm.revokeInvitationMessage'),
+      buttonText: t('pages.userManagement.confirm.revokeInvitationButton'),
+      confirmColor: 'error',
+    });
+    const confirmed = await confirm();
+    if (!confirmed) return;
+
+    try {
+      const response = await revokeInvitation(id.toString());
+      if (!response.ok) throw new Error('API Error');
+      setUserCreateOrUpdate({
+        status: 'success',
+        message: t('pages.userManagement.snackbar.invitationRevoked'),
+      });
+      await loadUsers();
+    } catch {
+      setUserCreateOrUpdate({
+        status: 'error',
+        message: t('pages.userManagement.snackbar.invitationRevokeFailed'),
+      });
+    }
+  };
+
+  const invitationLabel = (u: User) =>
+    u.invitation ? t(`pages.userManagement.invitation.${u.invitation.status}`) : null;
+
   const canResetTwoFactor = (u: User) => !accountView && !!u.twoFactorEnabled && u.id !== userId;
 
   const getRoleTranslation = (role: Role): string => {
@@ -171,7 +221,9 @@ export function ProfileSettingsTab({
               key={u.id.toString()}
               primary={
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                  <Typography sx={{ fontWeight: 600 }}>{u.username}</Typography>
+                  <Typography sx={{ fontWeight: 600 }}>
+                    {u.invitation ? u.email : u.username}
+                  </Typography>
                   <Chip
                     label={getRoleTranslation(u.role)}
                     color={u.role === Role.ADMIN ? 'secondary' : 'default'}
@@ -179,7 +231,17 @@ export function ProfileSettingsTab({
                   />
                 </Box>
               }
-              secondaryRows={[{ label: t('pages.userManagement.table.email'), value: u.email }]}
+              secondaryRows={[
+                { label: t('pages.userManagement.table.email'), value: u.email },
+                ...(u.invitation
+                  ? [
+                      {
+                        label: t('pages.userManagement.table.status'),
+                        value: invitationLabel(u) ?? '',
+                      },
+                    ]
+                  : []),
+              ]}
               actions={
                 <>
                   <Tooltip title={t('pages.userManagement.tooltip.edit')}>
@@ -187,6 +249,28 @@ export function ProfileSettingsTab({
                       <EditIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
+                  {!accountView && u.invitation && (
+                    <>
+                      <Tooltip title={t('pages.userManagement.tooltip.resendInvitation')}>
+                        <IconButton
+                          onClick={() => handleResendInvitation(u.id)}
+                          color="primary"
+                          size="small"
+                        >
+                          <ForwardToInboxIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title={t('pages.userManagement.tooltip.revokeInvitation')}>
+                        <IconButton
+                          onClick={() => handleRevokeInvitation(u.id)}
+                          color="warning"
+                          size="small"
+                        >
+                          <CancelScheduleSendIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </>
+                  )}
                   {canResetTwoFactor(u) && (
                     <Tooltip title={t('pages.userManagement.tooltip.resetTwoFactor')}>
                       <IconButton
@@ -198,7 +282,7 @@ export function ProfileSettingsTab({
                       </IconButton>
                     </Tooltip>
                   )}
-                  {!accountView && (
+                  {!accountView && !u.invitation && (
                     <Tooltip title={t('pages.userManagement.tooltip.delete')}>
                       <IconButton onClick={() => handleDelete(u.id)} color="error" size="small">
                         <DeleteIcon fontSize="small" />
@@ -232,7 +316,7 @@ export function ProfileSettingsTab({
             <TableBody>
               {users.map((u) => (
                 <TableRow key={u.id.toString()} hover>
-                  <TableCell>{u.username}</TableCell>
+                  <TableCell>{u.invitation ? '' : u.username}</TableCell>
                   <TableCell>{u.email}</TableCell>
                   <TableCell>
                     <Chip
@@ -240,6 +324,15 @@ export function ProfileSettingsTab({
                       color={u.role === Role.ADMIN ? 'secondary' : 'default'}
                       size="small"
                     />
+                    {u.invitation && (
+                      <Chip
+                        label={invitationLabel(u)}
+                        color={u.invitation.status === 'EXPIRED' ? 'error' : 'info'}
+                        size="small"
+                        variant="outlined"
+                        sx={{ ml: 1 }}
+                      />
+                    )}
                   </TableCell>
                   <TableCell align="right">
                     <Tooltip title={t('pages.userManagement.tooltip.edit')}>
@@ -247,6 +340,20 @@ export function ProfileSettingsTab({
                         <EditIcon />
                       </IconButton>
                     </Tooltip>
+                    {!accountView && u.invitation && (
+                      <>
+                        <Tooltip title={t('pages.userManagement.tooltip.resendInvitation')}>
+                          <IconButton onClick={() => handleResendInvitation(u.id)} color="primary">
+                            <ForwardToInboxIcon />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title={t('pages.userManagement.tooltip.revokeInvitation')}>
+                          <IconButton onClick={() => handleRevokeInvitation(u.id)} color="warning">
+                            <CancelScheduleSendIcon />
+                          </IconButton>
+                        </Tooltip>
+                      </>
+                    )}
                     {canResetTwoFactor(u) && (
                       <Tooltip title={t('pages.userManagement.tooltip.resetTwoFactor')}>
                         <IconButton onClick={() => handleResetTwoFactor(u.id)} color="warning">
@@ -254,7 +361,7 @@ export function ProfileSettingsTab({
                         </IconButton>
                       </Tooltip>
                     )}
-                    {!accountView && (
+                    {!accountView && !u.invitation && (
                       <Tooltip title={t('pages.userManagement.tooltip.delete')}>
                         <IconButton onClick={() => handleDelete(u.id)} color="error">
                           <DeleteIcon />

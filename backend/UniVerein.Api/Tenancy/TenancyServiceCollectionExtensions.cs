@@ -12,7 +12,7 @@ public static class TenancyServiceCollectionExtensions
     public static IServiceCollection AddTenancy(this IServiceCollection services)
     {
         services.TryAddScoped<ITenantResolver, DefaultTenantResolver>();
-        services.AddSingleton<IRateLimitKeyProvider>(sp => sp.GetRequiredService<IEditionInfo>().Edition == Edition.Managed
+        services.AddSingleton<IRateLimitKeyProvider>(sp => sp.GetRequiredService<IEditionInfo>().Edition == Edition.MANAGED
             ? new TenantRateLimitKeyProvider()
             : new ClientIpRateLimitKeyProvider());
         services.AddScoped<ITenantEnumerator, DatabaseTenantEnumerator>();
@@ -25,7 +25,7 @@ public static class TenancyServiceCollectionExtensions
     {
         using (IServiceScope scope = app.ApplicationServices.CreateScope())
         {
-            if (scope.ServiceProvider.GetRequiredService<IEditionInfo>().Edition == Edition.Managed
+            if (scope.ServiceProvider.GetRequiredService<IEditionInfo>().Edition == Edition.MANAGED
                 && scope.ServiceProvider.GetRequiredService<ITenantResolver>() is DefaultTenantResolver)
                 throw new InvalidOperationException(
                     "The edition Managed needs an ITenantResolver that the host registers. The default resolver always returns the default tenant and would mix the tenants.");

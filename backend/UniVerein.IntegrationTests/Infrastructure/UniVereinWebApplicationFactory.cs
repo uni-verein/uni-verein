@@ -123,6 +123,7 @@ public class UniVereinWebApplicationFactory : WebApplicationFactory<Startup>, IA
             tenantDb.Notifications.RemoveRange(tenantDb.Notifications.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
             tenantDb.CalendarReminderLogs.RemoveRange(tenantDb.CalendarReminderLogs.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
             tenantDb.CalendarFeedTokens.RemoveRange(tenantDb.CalendarFeedTokens.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
+            tenantDb.UserInvitations.RemoveRange(tenantDb.UserInvitations.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
             tenantDb.UserRecoveryCodes.RemoveRange(tenantDb.UserRecoveryCodes.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
             tenantDb.UserDevices.RemoveRange(tenantDb.UserDevices.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));
             tenantDb.CalendarSettings.RemoveRange(tenantDb.CalendarSettings.IgnoreQueryFilters(QueryFilter.SOFT_DELETE));

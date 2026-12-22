@@ -380,7 +380,6 @@
         "unsubscribe": "Abonniert – klicken, um keine Benachrichtigungen mehr zu erhalten"
       },
       "reminders": {
-        "none": "Keine Erinnerung",
         "0": "Zu Beginn des Termins",
         "15": "15 Minuten vorher",
         "60": "1 Stunde vorher",
@@ -388,6 +387,7 @@
         "1440": "1 Tag vorher",
         "2880": "2 Tage vorher",
         "10080": "1 Woche vorher",
+        "none": "Keine Erinnerung",
         "custom": "{{minutes}} Minuten vorher"
       },
       "exceptionsCount_one": "{{count}} Termin entfällt",
@@ -1104,6 +1104,7 @@
       "title": "Webseiteneinstellungen",
       "tabs": {
         "club": "Verein",
+        "appearance": "Darstellung",
         "selfEnrollment": "Selbstregistrierung"
       },
       "sectionTitle": "Vereinsnamen",
@@ -1168,6 +1169,71 @@
       "apiError": {
         "saveFailed": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
         "resetFailed": "Zurücksetzen fehlgeschlagen. Bitte erneut versuchen."
+      },
+      "appearance": {
+        "saved": "Farben gespeichert.",
+        "resetDone": "Standardfarben wiederhergestellt.",
+        "saveFailed": "Die Farben konnten nicht gespeichert werden. Bitte versuche es erneut.",
+        "reloadFailed": "Die Farben wurden gespeichert, die Ansicht konnte aber nicht aktualisiert werden. Bitte lade die Seite neu.",
+        "clubNameRequired": "Bitte zuerst im Tab „Verein“ einen Vereinsnamen speichern. Danach lassen sich die Farben festlegen.",
+        "invalidHex": "Bitte sechs Ziffern oder Buchstaben von 0 bis F eingeben, zum Beispiel #2f55c4.",
+        "contrastGood": "Gut lesbar",
+        "primary": {
+          "title": "Hauptfarbe",
+          "help": "Gilt für Buttons, Links, Auswahl und Hervorhebungen im ganzen Verein.",
+          "presets": "Farbvorlagen",
+          "presetNames": {
+            "cobalt": "Kobaltblau",
+            "teal": "Petrol",
+            "green": "Waldgrün",
+            "burgundy": "Bordeaux",
+            "violet": "Violett",
+            "rust": "Rostorange"
+          },
+          "hexLabel": "Eigene Farbe (Hex)",
+          "pickLabel": "Hauptfarbe wählen",
+          "tooLight": "Zu hell für weißen Text",
+          "contrast": "Weißer Text auf Buttons, Kontrast {{ratio}} : 1 (mindestens 4,5 nötig)"
+        },
+        "sidebar": {
+          "title": "Seitenleiste",
+          "help": "Automatisch ist die Seitenleiste hell, im Dunkelmodus dunkelgrau. \"Zur Hauptfarbe\" färbt sie dunkel im Ton der Hauptfarbe und folgt ihr, wenn du die Hauptfarbe hier änderst. Mit einer eigenen Farbe bestimmst du den Ton selbst. Im Dunkelmodus dunkelt die App eine gespeicherte Farbe automatisch ab. Menütexte und Symbole passen sich an.",
+          "modes": {
+            "automatic": "Automatisch (hell oder dunkel wie die App)",
+            "primary": "Zur Hauptfarbe",
+            "custom": "Eigene Farbe"
+          },
+          "hexLabel": "Farbe der Seitenleiste (Hex)",
+          "pickLabel": "Farbe der Seitenleiste wählen",
+          "midtone": "Mittlerer Farbton, schwer lesbar",
+          "textDark": "dunkel",
+          "textLight": "hell",
+          "contrast": "Menütexte werden {{textMode}} dargestellt, Kontrast {{ratio}} : 1 (mindestens 4,5 nötig)"
+        },
+        "save": "Farben speichern",
+        "reset": "Standardfarben",
+        "unsaved": "Ungespeicherte Änderungen",
+        "hint": "Die Farben gelten für alle Nutzer dieses Vereins, auch auf der Anmeldeseite. Im Dunkelmodus hellt die App die Hauptfarbe automatisch auf.",
+        "preview": {
+          "title": "Vorschau",
+          "save": "Speichern",
+          "cancel": "Abbrechen",
+          "more": "Mehr erfahren",
+          "field": "Vereinsname",
+          "chip": "Aktives Mitglied",
+          "link": "Link zur Webseite",
+          "dark": "Dunkelmodus",
+          "login": "Anmeldeseite",
+          "signIn": "Anmelden",
+          "menu": {
+            "members": "Mitgliederverwaltung",
+            "calendar": "Kalender",
+            "mail": "Rundmail",
+            "website": "Webseite"
+          }
+        },
+        "blockedPrimary": "Diese Hauptfarbe ist zu hell für weißen Text. Zum Speichern bitte eine dunklere Farbe wählen, sonst ist Text auf Buttons nicht mehr lesbar.",
+        "blockedSidebar": "Diese Farbe der Seitenleiste ist ein Mittelton, auf dem weder heller noch dunkler Text gut lesbar ist. Zum Speichern bitte eine hellere oder dunklere Farbe wählen."
       }
     },
     "publicEnrollment": {
@@ -1233,16 +1299,31 @@
       },
       "demo": {
         "header": "Demoversion",
-        "caption": "Dies ist eine Demoversion. Alle Daten werden jede Nacht gelöscht. Bitte gib keine persönlichen Daten ein!",
-        "login": "Demo-Zugangsdaten",
-        "admin": "Admin: Admin / admin12345678",
-        "user": "Nutzer: User / user12345678",
-        "finance": "Finanzverwalter: Finance / finance1234",
-        "mail": "E-Mails werden nicht zugestellt. Du kannst sie im Test-Postfach lesen:",
+        "caption": "Alle Daten werden jede Nacht gelöscht. Bitte gib keine persönlichen Daten ein.",
+        "step1": "Rolle zum Ausprobieren wählen",
+        "step2": "Anmelden",
+        "prefilled": "Die Zugangsdaten sind schon eingetragen.",
+        "loginAs": "Anmelden als {{role}}",
+        "roles": {
+          "admin": {
+            "name": "Admin",
+            "description": "Voller Zugriff, auch Einstellungen, Audit und Backup"
+          },
+          "user": {
+            "name": "Nutzer",
+            "description": "Mitglieder, Kalender, Rundmail, Einnahmen und Belege"
+          },
+          "finance": {
+            "name": "Finanzverwalter",
+            "description": "Beiträge, SEPA-Export und Finanzauswertung"
+          }
+        },
+        "mail": "E-Mails aus der Demo werden nicht zugestellt. Du kannst sie im Test-Postfach lesen:",
         "mailLink": "Test-Postfach öffnen"
       },
       "showPassword": "Passwort anzeigen",
-      "hidePassword": "Passwort verbergen"
+      "hidePassword": "Passwort verbergen",
+      "forgotPassword": "Passwort vergessen?"
     },
     "mail": {
       "title": "Rundmail versenden",
@@ -1368,6 +1449,33 @@
         "receiptCategoryConfig": "Belegkategorien verwalten",
         "incomeCategoryConfig": "Einnahmekategorien verwalten",
         "calendarCategoryConfig": "Kalenderkategorien verwalten"
+      },
+      "menu": {
+        "collapse": "Menü einklappen",
+        "expand": "Menü ausklappen",
+        "groups": {
+          "club": "Verein",
+          "finance": "Finanzen",
+          "links": "Links",
+          "operations": "Betrieb",
+          "system": "System"
+        },
+        "settingsGroups": {
+          "general": "Allgemein",
+          "categories": "Beiträge & Kategorien"
+        },
+        "settings": {
+          "userManagement": "Nutzerverwaltung",
+          "emailConfig": "Email konfigurieren",
+          "linkConfig": "Externe Links",
+          "creditorConfig": "Bankverbindung",
+          "generalConfig": "Webseiteneinstellungen",
+          "contributionPlanConfig": "Beitragstarife",
+          "memberCategoryConfig": "Mitgliederkategorien",
+          "incomeCategoryConfig": "Einnahmekategorien",
+          "receiptCategoryConfig": "Belegkategorien",
+          "calendarCategoryConfig": "Kalenderkategorien"
+        }
       },
       "pageNames": {
         "members": "Mitgliederverwaltung",
@@ -1498,12 +1606,15 @@
         "username": "Benutzername",
         "email": "E-Mail",
         "role": "Rolle",
-        "actions": "Aktionen"
+        "actions": "Aktionen",
+        "status": "Status"
       },
       "tooltip": {
         "edit": "Bearbeiten",
         "delete": "Löschen",
-        "resetTwoFactor": "Zwei-Faktor-Authentifizierung zurücksetzen"
+        "resetTwoFactor": "Zwei-Faktor-Authentifizierung zurücksetzen",
+        "resendInvitation": "Einladung erneut senden",
+        "revokeInvitation": "Einladung widerrufen"
       },
       "dialog": {
         "titleCreate": "Neuer Nutzer",
@@ -1513,15 +1624,17 @@
           "passwordCreate": "Passwort",
           "passwordEdit": "Passwort (leer lassen zum Behalten)",
           "currentPassword": "Aktuelles Passwort",
-          "currentPasswordHint": "Nur zum Ändern des Passworts erforderlich",
+          "currentPasswordHint": "Nur zum Ändern des Passworts oder der E-Mail-Adresse erforderlich",
           "email": "E-Mail",
-          "role": "Rolle"
+          "role": "Rolle",
+          "inviteByMail": "Per E-Mail einladen (Nutzer wählt Nutzername und Passwort selbst)"
         },
         "roles": {
           "user": "User",
           "admin": "Admin",
           "financialManager": "Finanzverwalter"
-        }
+        },
+        "inviteHint": "Der Nutzer erhält eine E-Mail mit einem Link, um Nutzername und Passwort selbst zu wählen. Bis dahin kann das Konto nicht verwendet werden."
       },
       "validation": {
         "usernameEmpty": "Nutzername darf nicht leer sein.",
@@ -1531,8 +1644,9 @@
         "passwordTooLong": "Passwort darf maximal 128 Zeichen lang sein.",
         "passwordComplexity": "Passwort muss Groß- und Kleinbuchstaben, eine Ziffer und ein Sonderzeichen enthalten.",
         "emailTooLong": "E-Mail darf maximal 50 Zeichen lang sein.",
-        "currentPasswordEmpty": "Bitte gib dein aktuelles Passwort ein, um das Passwort zu ändern.",
-        "currentPasswordWrong": "Das aktuelle Passwort ist falsch oder es gab zu viele Fehlversuche."
+        "currentPasswordEmpty": "Bitte gib dein aktuelles Passwort ein, um das Passwort oder die E-Mail-Adresse zu ändern.",
+        "currentPasswordWrong": "Das aktuelle Passwort ist falsch oder es gab zu viele Fehlversuche.",
+        "emailRequiredForInvitation": "Für eine Einladung ist eine gültige E-Mail-Adresse erforderlich."
       },
       "snackbar": {
         "updateSuccess": "Nutzeränderungen erfolgreich gespeichert.",
@@ -1541,21 +1655,31 @@
         "resetTwoFactorSuccess": "Zwei-Faktor-Authentifizierung zurückgesetzt.",
         "resetTwoFactorFailed": "Zurücksetzen fehlgeschlagen. Bitte erneut versuchen.",
         "usernameDuplicate": "Nutzername existiert bereits.",
+        "emailDuplicate": "E-Mail-Adresse wird bereits verwendet.",
         "saveFailed": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
-        "deleteFailed": "Löschen fehlgeschlagen. Bitte erneut versuchen."
+        "deleteFailed": "Löschen fehlgeschlagen. Bitte erneut versuchen.",
+        "invitationSent": "Einladung versendet.",
+        "invitationMailFailed": "Die Einladung wurde angelegt, die E-Mail konnte aber nicht versendet werden. Bitte später erneut senden.",
+        "invitationResendFailed": "Die Einladung konnte nicht erneut gesendet werden.",
+        "invitationRevoked": "Einladung widerrufen.",
+        "invitationRevokeFailed": "Die Einladung konnte nicht widerrufen werden."
       },
       "apiError": {
         "loadFailed": "Nutzer konnten nicht geladen werden.",
         "updateDuplicate": "Speichern fehlgeschlagen. Nutzername existiert bereits.",
+        "inviteDuplicate": "Einladung nicht möglich. Diese E-Mail-Adresse wird bereits verwendet.",
         "createDuplicate": "Nutzer konten nicht erstellt werden. Nutzername existiert bereits.",
         "saveFailed": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
-        "deleteFailed": "Nutzer konnte nicht gelöscht werden."
+        "deleteFailed": "Nutzer konnte nicht gelöscht werden.",
+        "invitationUnavailable": "Einladungen benötigen funktionierende E-Mail-Einstellungen und eine öffentliche Adresse dieser Installation."
       },
       "confirm": {
         "deleteMessage": "Nutzer wirklich löschen?",
         "deleteButton": "Löschen",
         "resetTwoFactorMessage": "Zwei-Faktor-Authentifizierung dieses Nutzers wirklich zurücksetzen? Der Nutzer kann sich danach wieder nur mit dem Passwort anmelden.",
-        "resetTwoFactorButton": "Zurücksetzen"
+        "resetTwoFactorButton": "Zurücksetzen",
+        "revokeInvitationMessage": "Einladung widerrufen? Der ausstehende Nutzer wird entfernt und der Link funktioniert nicht mehr.",
+        "revokeInvitationButton": "Widerrufen"
       },
       "tabs": {
         "profile": "Profil",
@@ -1601,6 +1725,10 @@
         "calendarInviteEmail": "Bei Einladungen zu Kalenderterminen per E-Mail benachrichtigen",
         "calendarChangeEmail": "Bei Änderungen abonnierter Kalendertermine per E-Mail benachrichtigen",
         "calendarReminderEmail": "Erinnerungen an Kalendertermine per E-Mail erhalten"
+      },
+      "invitation": {
+        "PENDING": "Eingeladen",
+        "EXPIRED": "Einladung abgelaufen"
       }
     },
     "receipts": {
@@ -1897,6 +2025,57 @@
       "google": "Zu Google Kalender hinzufügen",
       "close": "Schließen",
       "notAvailable": "Dieser Kalender ist nicht verfügbar."
+    },
+    "forgotPassword": {
+      "title": "Passwort vergessen",
+      "hint": "Gib deinen Benutzernamen oder deine E-Mail-Adresse ein. Wenn ein Konto existiert, senden wir dir einen Link zum Festlegen eines neuen Passworts.",
+      "identifier": "Benutzername oder E-Mail-Adresse",
+      "submit": "Link senden",
+      "submitting": "Wird gesendet...",
+      "sent": "Wenn ein Konto mit diesen Angaben existiert und eine E-Mail-Adresse hinterlegt ist, ist ein Link zum Zurücksetzen des Passworts unterwegs. Der Link ist begrenzt gültig und kann nur einmal verwendet werden.",
+      "backToLogin": "Zurück zur Anmeldung",
+      "validation": {
+        "identifierEmpty": "Bitte gib deinen Benutzernamen oder deine E-Mail-Adresse ein."
+      },
+      "errors": {
+        "tooManyRequests": "Zu viele Versuche. Bitte warte einen Moment und versuche es erneut.",
+        "generic": "Die Anfrage ist fehlgeschlagen. Bitte versuche es erneut."
+      }
+    },
+    "resetPassword": {
+      "title": "Neues Passwort festlegen",
+      "hint": "Wähle ein neues Passwort. Danach werden alle Geräte abgemeldet.",
+      "submit": "Passwort speichern",
+      "submitting": "Wird gespeichert...",
+      "done": "Dein Passwort wurde geändert. Du kannst dich jetzt damit anmelden."
+    },
+    "acceptInvitation": {
+      "title": "Einladung annehmen",
+      "hint": "Wähle deinen Nutzernamen und ein Passwort, um dein Konto zu aktivieren.",
+      "submit": "Konto aktivieren",
+      "submitting": "Wird aktiviert...",
+      "done": "Dein Konto ist aktiv. Bitte melde dich an.",
+      "linkInvalid": "Dieser Einladungslink ist ungültig, abgelaufen oder wurde bereits verwendet. Bitte lass dir von einem Administrator eine neue Einladung senden."
+    },
+    "accountLinks": {
+      "username": "Nutzername",
+      "password": "Passwort",
+      "confirmPassword": "Passwort bestätigen",
+      "validation": {
+        "usernameEmpty": "Nutzername darf nicht leer sein.",
+        "usernameTooLong": "Nutzername darf maximal 50 Zeichen lang sein.",
+        "passwordTooShort": "Passwort muss mindestens 12 Zeichen lang sein.",
+        "passwordTooLong": "Passwort darf maximal 128 Zeichen lang sein.",
+        "passwordComplexity": "Passwort muss Groß- und Kleinbuchstaben, eine Ziffer und ein Sonderzeichen enthalten.",
+        "mismatch": "Die Passwörter stimmen nicht überein."
+      },
+      "errors": {
+        "linkInvalid": "Dieser Link ist ungültig, abgelaufen oder wurde bereits verwendet. Bitte fordere einen neuen an.",
+        "passwordRejected": "Das Passwort erfüllt die Anforderungen nicht.",
+        "usernameTaken": "Dieser Nutzername ist bereits vergeben. Bitte wähle einen anderen.",
+        "tooManyRequests": "Zu viele Versuche. Bitte warte einen Moment und versuche es erneut.",
+        "generic": "Die Anfrage ist fehlgeschlagen. Bitte versuche es erneut."
+      }
     }
   }
 }
