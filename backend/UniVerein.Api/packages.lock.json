@@ -23,9 +23,9 @@
       },
       "HtmlSanitizer": {
         "type": "Direct",
-        "requested": "[11.0.88, )",
-        "resolved": "11.0.88",
-        "contentHash": "xmXOPBWcmG73SWKHh6o+94cCAwhocx9omAsImYbnBS6g1zfuoEWWiOEKKf7GeRZNprUVlauZWUDVyBWf3DV3nQ==",
+        "requested": "[11.0.90, )",
+        "resolved": "11.0.90",
+        "contentHash": "B/fuFnakkOnrlpbfkr9Q3HmSYH5mfu6cjXAVJRj0u22iQT6w+FQkwRlagECha/Jdxe5y0lEG532/XAaYBb9Zkg==",
         "dependencies": {
           "AngleSharp": "1.11.1",
           "AngleSharp.Css": "1.6.0"
@@ -60,9 +60,9 @@
       },
       "Markdig": {
         "type": "Direct",
-        "requested": "[1.6.0, )",
-        "resolved": "1.6.0",
-        "contentHash": "rJEpDfPM8wrfXUgkNejjg2bJN9bciy44uVyRwKUI+92CnSmbaLeJTLPYcCdvgM4RFsKrhs8d2H2hO78yZpMl3g=="
+        "requested": "[1.8.0, )",
+        "resolved": "1.8.0",
+        "contentHash": "FSbvOVANd1gIM1kPUaMnAQra4kxmvy/OVj3tS7ZpijDH5rk8Hs253y7aMpmQwGy8myOXM/a6VMcACu45hzP/OQ=="
       },
       "Microsoft.AspNetCore.Authentication.JwtBearer": {
         "type": "Direct",
