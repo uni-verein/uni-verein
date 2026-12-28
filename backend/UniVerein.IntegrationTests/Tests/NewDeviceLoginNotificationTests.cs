@@ -1,3 +1,7 @@
+using UniVerein.Api.Models.Enums;
+using UniVerein.Api.Editions;
+using UniVerein.Api;
+using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
@@ -196,6 +200,32 @@ public class NewDeviceLoginNotificationTests : IntegrationTestBase
         html.ShouldContain(Username);
         html.ShouldNotContain("zweite Faktor steht noch aus");
         (await DeviceCountAsync()).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Managed_TheMailLinksToTheHostOfTheLogin()
+    {
+        // Arrange
+        const string host = "club.example.test";
+        TestTenantHosts hosts = new();
+        hosts.Add(host, TenantEntity.DefaultId);
+        await using WebApplicationFactory<Startup> managed = Factory.WithEdition(Edition.MANAGED, hosts);
+        HttpClient ManagedClient()
+        {
+            HttpClient client = managed.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+            client.DefaultRequestHeaders.Host = host;
+            return client;
+        }
+
+        LoginRequest request = new() { Username = Username, Password = Password };
+        await SendAsync(ManagedClient(), "/auth/login", request, null, "203.0.113.7", ChromeOnWindows);
+
+        // Act
+        await SendAsync(ManagedClient(), "/auth/login", request, null, "198.51.100.23", SafariOnIphone);
+        await WaitForMailsAsync(1);
+
+        // Assert
+        _receivedMails.Single().HtmlBody.ShouldNotBeNull().ShouldContain($"https://{host}");
     }
 
     [Fact]

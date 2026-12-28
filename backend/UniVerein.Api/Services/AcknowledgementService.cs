@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using UniVerein.Api.Models;
 using UniVerein.Api.Models.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Serilog;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
@@ -14,6 +15,7 @@ namespace UniVerein.Api.Services;
 public class AcknowledgementService
 {
     private const int MaxNumberingAttempts = 3;
+    private const string NumberingLockName = "acknowledgement-number";
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
 
     private readonly TenantRepository _repo;
@@ -51,6 +53,15 @@ public class AcknowledgementService
 
         for (int attempt = 1; attempt <= MaxNumberingAttempts; attempt++)
         {
+            await using IDbContextTransaction? ownTransaction = !_repo.HasTransaction
+                ? await _repo.BeginTransactionAsync()
+                : null;
+            await _repo.AcquireTenantLockAsync(NumberingLockName);
+
+            existing = await FindExistingAsync(source, id);
+            if (existing != null)
+                return new AcknowledgementIssueResult { Outcome = AcknowledgementOutcome.EXISTING, Acknowledgement = existing };
+
             int lastSequence = await _repo.Query<PaymentAcknowledgementEntity>()
                 .Where(x => x.Year == draft.Year)
                 .MaxAsync(x => (int?)x.Sequence) ?? 0;
@@ -61,6 +72,8 @@ public class AcknowledgementService
             {
                 _repo.Add(draft);
                 await _repo.SaveChangesAsync();
+                if (ownTransaction != null)
+                    await ownTransaction.CommitAsync();
                 Log.Information("AcknowledgementService: IssueAsync -> Acknowledgement {Number} issued.", draft.Number);
                 return new AcknowledgementIssueResult { Outcome = AcknowledgementOutcome.ISSUED, Acknowledgement = draft };
             }

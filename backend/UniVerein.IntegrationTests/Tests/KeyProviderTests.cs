@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using UniVerein.Api.Security;
 using UniVerein.Api.Services;
+using UniVerein.DAL.Entities;
 using UniVerein.IntegrationTests.Infrastructure;
 using Xunit;
 
@@ -27,7 +28,7 @@ public class KeyProviderTests : IntegrationTestBase
         // Assert
         provider.GetEncryptionKey().ShouldBe(Convert.FromBase64String(Key));
         provider.GetHmacKey().ShouldBe(Convert.FromBase64String(Key));
-        provider.GetJwtSigningKey().ShouldBe(Encoding.UTF8.GetBytes(JwtKey));
+        provider.GetJwtSigningKey(TenantEntity.DefaultId).ShouldBe(Encoding.UTF8.GetBytes(JwtKey));
     }
 
     [Theory]
@@ -54,7 +55,7 @@ public class KeyProviderTests : IntegrationTestBase
     {
         ConfigurationKeyProvider provider = new(Configuration());
 
-        Action act = () => provider.GetJwtSigningKey();
+        Action act = () => provider.GetJwtSigningKey(TenantEntity.DefaultId);
 
         act.ShouldThrow<InvalidOperationException>().Message.ShouldContain("Jwt:Key");
     }

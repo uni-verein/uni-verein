@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,6 +37,19 @@ public class DatabaseAdministration
     public Task MigrateAsync()
     {
         return _db.Database.MigrateAsync();
+    }
+
+    public string GenerateRowLevelSecurityScript(TenantRlsRoles? roles = null)
+    {
+        return TenantRlsScriptGenerator.Generate(_db.Model, roles);
+    }
+
+    public Task<RowLevelSecurityReport> VerifyRowLevelSecurityAsync(CancellationToken cancellationToken = default)
+    {
+        if (_db.Database.ProviderName != NpgsqlProvider)
+            throw new InvalidOperationException("Row Level Security needs PostgreSQL.");
+
+        return RowLevelSecurityVerifier.VerifyAsync(_db.Database.GetDbConnection(), _db.Model, cancellationToken);
     }
 
     public async Task<IReadOnlyList<string>> GetPendingMigrationsAsync()

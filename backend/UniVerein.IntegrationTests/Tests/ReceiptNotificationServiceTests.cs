@@ -279,9 +279,9 @@ public class ReceiptNotificationServiceTests : IntegrationTestBase
         {
             await db.MailSettings.AddAsync(new MailSettingsEntity
             {
-                SmtpServer = "localhost",
+                SmtpServer = "127.0.0.1",
                 Port = 2523,
-                ImapServer = "localhost",
+                ImapServer = "127.0.0.1",
                 ImapPort = 2523,
                 Username = "test",
                 Password = _cryptoService.Encrypt("test"),

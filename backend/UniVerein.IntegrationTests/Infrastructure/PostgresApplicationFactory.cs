@@ -10,6 +10,7 @@ using UniVerein.Api.Services;
 using UniVerein.Api.Services.Calendar;
 using UniVerein.Api.Services.Firmware;
 using UniVerein.Api.Services.Receipts;
+using UniVerein.Api.Tenancy;
 using UniVerein.DAL.Data;
 
 namespace UniVerein.IntegrationTests.Infrastructure;
@@ -20,17 +21,29 @@ internal class PostgresApplicationFactory : WebApplicationFactory<Startup>
         Path.GetDirectoryName(typeof(PostgresApplicationFactory).Assembly.Location)!;
 
     private readonly string _connectionString;
+    private readonly bool _rowLevelSecurity;
+    private readonly bool _withLeakingEndpoint;
 
-    public PostgresApplicationFactory(string connectionString)
+    public PostgresApplicationFactory(string connectionString, bool rowLevelSecurity = false, bool withLeakingEndpoint = false)
     {
         _connectionString = connectionString;
+        _rowLevelSecurity = rowLevelSecurity;
+        _withLeakingEndpoint = withLeakingEndpoint;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.ConfigureAppConfiguration((_, config) =>
-            config.AddJsonFile(Path.Combine(TestDirectory, "appsettings.Testing.json"), optional: false, reloadOnChange: false));
+        {
+            config.AddJsonFile(Path.Combine(TestDirectory, "appsettings.Testing.json"), optional: false, reloadOnChange: false);
+            if (_rowLevelSecurity)
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:Default"] = _connectionString,
+                    [TenancyOptions.RowLevelSecurityKey] = "true"
+                });
+        });
 
         builder.ConfigureServices(services =>
         {
@@ -39,6 +52,8 @@ internal class PostgresApplicationFactory : WebApplicationFactory<Startup>
             services.RemoveAll<MailService>();
             services.AddScoped<MailService, FakeMailService>();
             services.AddTransient<IStartupFilter, ReverseProxyPeerStartupFilter>();
+            if (_withLeakingEndpoint)
+                services.AddControllers().AddApplicationPart(typeof(ContractLeakController).Assembly);
 
             Type[] timerServices =
             [
@@ -52,7 +67,11 @@ internal class PostgresApplicationFactory : WebApplicationFactory<Startup>
                          .ToList())
                 services.Remove(descriptor);
 
-            services.AddDbContext<AppDbContext>(options => options.UseNpgsql(_connectionString));
+            services.AddDbContext<AppDbContext>((sp, options) =>
+            {
+                options.UseNpgsql(_connectionString);
+                options.AddInterceptors(sp.GetRequiredService<TenantConnectionInterceptor>());
+            });
         });
     }
 }

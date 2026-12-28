@@ -38,18 +38,23 @@ public class PublicBaseUrlResolver : IPublicBaseUrlResolver
         return string.IsNullOrWhiteSpace(stored) ? null : stored.Trim().TrimEnd('/');
     }
 
-    public void CaptureIfMissing(WebPageConfigEntity config, HttpRequest request)
+    public void Remember(WebPageConfigEntity config, HttpRequest request)
     {
-        if (!string.IsNullOrWhiteSpace(config.PublicBaseUrl))
+        bool hostDecides = _edition.Edition == Edition.MANAGED && request.HttpContext.GetTenantResolution()?.Host != null;
+        if (!hostDecides && !string.IsNullOrWhiteSpace(config.PublicBaseUrl))
             return;
 
-        string? tenantHost = request.HttpContext.GetTenantResolution()?.Host;
-        string candidate = _edition.Edition == Edition.MANAGED && tenantHost != null
-            ? $"https://{tenantHost}"
-            : $"{request.Scheme}://{request.Host}";
-
+        string candidate = CandidateFor(request);
         if (IsPlausibleBaseUrl(candidate))
             config.PublicBaseUrl = candidate;
+    }
+
+    public string CandidateFor(HttpRequest request)
+    {
+        string? tenantHost = request.HttpContext.GetTenantResolution()?.Host;
+        return _edition.Edition == Edition.MANAGED && tenantHost != null
+            ? $"https://{tenantHost}"
+            : $"{request.Scheme}://{request.Host}";
     }
 
     private static bool IsPlausibleBaseUrl(string candidate)

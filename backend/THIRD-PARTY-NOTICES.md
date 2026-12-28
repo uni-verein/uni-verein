@@ -1,11 +1,11 @@
 # Third-Party Notices (Backend)
 
-Generated automatically on 2026-12-22
+Generated automatically on 2026-12-27
 
 | Package | Version | License |
 |---------|---------|---------|
-| AngleSharp | 1.11.1 | MIT |
-| AngleSharp.Css | 1.6.0 | MIT |
+| AngleSharp | 1.11.3 | MIT |
+| AngleSharp.Css | 1.6.1 | MIT |
 | Castle.Core | 5.2.1 | Apache-2.0 |
 | ClosedXML | 0.105.1 | MIT |
 | ClosedXML.Parser | 2.0.0 | MIT |
@@ -15,13 +15,13 @@ Generated automatically on 2026-12-22
 | DocumentFormat.OpenXml.Framework | 3.1.1 | MIT |
 | EmptyFiles | 4.4.0 | MIT |
 | ExcelNumberFormat | 1.1.0 | MIT |
-| HtmlSanitizer | 11.0.88 | MIT |
+| HtmlSanitizer | 11.0.103 | MIT |
 | Humanizer.Core | 2.14.1 | MIT |
 | Ical.Net | 5.2.4 | MIT |
 | Konscious.Security.Cryptography.Argon2 | 1.3.1 | MIT |
 | Konscious.Security.Cryptography.Blake2 | 1.1.1 | MIT |
-| MailKit | 5.1.1 | MIT |
-| Markdig | 1.6.0 | BSD-2-Clause |
+| MailKit | 5.2.0 | MIT |
+| Markdig | 1.8.0 | BSD-2-Clause |
 | Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.16 | MIT |
 | Microsoft.AspNetCore.Connections.Abstractions | 10.0.16 | MIT |
 | Microsoft.AspNetCore.Cryptography.Internal | 10.0.16 | MIT |
@@ -110,10 +110,12 @@ Generated automatically on 2026-12-22
 | Microsoft.VisualStudio.SolutionPersistence | 1.0.52 | MIT |
 | Microsoft.Win32.Primitives | 4.3.0 | MS-EULA |
 | Microsoft.Win32.Registry | 5.0.0 | MIT |
-| MimeKit.Core | 5.1.1 | MIT |
+| MimeKit.Core | 5.2.0 | MIT |
+| Mono.Cecil | 0.11.3 |  |
 | Mono.TextTemplating | 3.0.0 | MIT |
 | Moq | 4.21.0 | BSD-3-Clause |
 | NETStandard.Library | 1.6.1 | MS-EULA |
+| NetArchTest.Rules | 1.3.2 |  |
 | Newtonsoft.Json | 13.0.3 | MIT |
 | NodaTime | 3.2.2 | Apache-2.0 |
 | Npgsql | 10.0.4 | PostgreSQL |

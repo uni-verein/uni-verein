@@ -45,6 +45,11 @@ public class TenantRepository
         return _db.AcquireMemberRegistryLockAsync();
     }
 
+    public Task AcquireTenantLockAsync(string name)
+    {
+        return _db.AcquireTenantLockAsync(name);
+    }
+
     public void Detach<T>(T entity) where T : class, ITenantEntity, ITrackedEntity
     {
         _db.Entry(entity).State = EntityState.Detached;

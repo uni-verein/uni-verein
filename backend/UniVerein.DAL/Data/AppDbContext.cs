@@ -430,6 +430,8 @@ internal class AppDbContext : DbContext
         ConfigureSingleton<MailSettingsEntity>(modelBuilder, "IX_MailSettings_tenant_id_active");
         ConfigureSingleton<CalendarSettingsEntity>(modelBuilder, "IX_CalendarSettings_tenant_id_active");
 
+        ConfigureTenantRelationships(modelBuilder);
+
         modelBuilder.Entity<MemberEntity>().HasIndex(x => new { x.TenantId, x.MemberNumber });
         modelBuilder.Entity<ContributionEntity>().HasIndex(x => new { x.TenantId, x.MemberId });
         modelBuilder.Entity<ContributionEntity>().HasIndex(x => new { x.TenantId, x.DueDate });
@@ -603,12 +605,50 @@ internal class AppDbContext : DbContext
         return await base.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task AcquireMemberRegistryLockAsync()
+    private static void ConfigureTenantRelationships(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<MemberEntity>().HasAlternateKey(x => new { x.TenantId, x.Id });
+        modelBuilder.Entity<MemberCategoryEntity>().HasAlternateKey(x => new { x.TenantId, x.Id });
+        modelBuilder.Entity<ReceiptCategoryEntity>().HasAlternateKey(x => new { x.TenantId, x.Id });
+        modelBuilder.Entity<IncomeCategoryEntity>().HasAlternateKey(x => new { x.TenantId, x.Id });
+
+        modelBuilder.Entity<ContributionEntity>()
+            .HasOne(x => x.MemberEntity)
+            .WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.MemberId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<MemberEntity>()
+            .HasOne(x => x.MemberCategory)
+            .WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.MemberCategoryId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id });
+
+        modelBuilder.Entity<ReceiptEntity>()
+            .HasOne(x => x.Category)
+            .WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.CategoryId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id });
+
+        modelBuilder.Entity<IncomeEntity>()
+            .HasOne(x => x.Category)
+            .WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.CategoryId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id });
+    }
+
+    public Task AcquireMemberRegistryLockAsync()
+    {
+        return AcquireTenantLockAsync("member-registry");
+    }
+
+    public async Task AcquireTenantLockAsync(string name)
     {
         if (!Database.IsNpgsql())
             return;
 
-        string key = $"member-registry:{CurrentTenantId}";
+        string key = $"{name}:{CurrentTenantId}";
         await Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({key}))");
     }
 

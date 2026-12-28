@@ -225,7 +225,7 @@ public class AuthController : ControllerBase
             string userAgent = Request.Headers.UserAgent.ToString();
             _loginNotifications.Enqueue(new LoginNotificationJob(user.Id, NormalizeIp(clientIp),
                 string.IsNullOrWhiteSpace(userAgent) ? null : userAgent[..Math.Min(userAgent.Length, 512)],
-                _timeProvider.GetUtcNow(), user.TotpEnabled, _repo.CurrentTenantId));
+                _timeProvider.GetUtcNow(), user.TotpEnabled, _repo.CurrentTenantId, await _baseUrl.ResolveAsync()));
         }
         catch (Exception ex)
         {
@@ -261,10 +261,14 @@ public class AuthController : ControllerBase
         try
         {
             WebPageConfigEntity? config = await _repo.Query<WebPageConfigEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
-            if (config == null || !string.IsNullOrWhiteSpace(config.PublicBaseUrl))
+            if (config == null)
                 return;
 
-            _baseUrl.CaptureIfMissing(config, Request);
+            string? stored = config.PublicBaseUrl;
+            _baseUrl.Remember(config, Request);
+            if (config.PublicBaseUrl == stored)
+                return;
+
             _repo.Update(config);
             await _repo.SaveChangesAsync();
         }

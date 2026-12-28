@@ -12,6 +12,7 @@ using UniVerein.DAL.Entities;
 using UniVerein.IntegrationTests.Infrastructure;
 using Shouldly;
 using UniVerein.DAL.Entities.Enums;
+using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -86,6 +87,7 @@ public class MailControllerTests : IntegrationTestBase
                     lifetime: TimeSpan.FromMinutes(5));
                 httpConnectionOptions.AccessTokenProvider = () => Task.FromResult<string?>(expiredToken);
                 httpConnectionOptions.HttpMessageHandlerFactory = _ => Factory.Server.CreateHandler();
+                httpConnectionOptions.Transports = HttpTransportType.LongPolling;
                 httpConnectionOptions.Headers.Add("Authorization", $"Bearer {expiredToken}");
             })
             .Build();
@@ -1230,7 +1232,7 @@ public class MailControllerTests : IntegrationTestBase
     {
         MailSettingsEntity mailEntity = new()
         {
-            SmtpServer = server ?? "localhost",
+            SmtpServer = server ?? "127.0.0.1",
             Port = 2520,
             Username = username ?? "test",
             Password = _cryptoService.Encrypt(password ?? Guid.NewGuid().ToString()),
