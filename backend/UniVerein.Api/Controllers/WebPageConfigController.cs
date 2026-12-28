@@ -73,7 +73,7 @@ public class WebPageConfigController : ControllerBase
             _repo.Update(webPageConfig);
         }
 
-        _baseUrl.CaptureIfMissing(webPageConfig, Request);
+        _baseUrl.Remember(webPageConfig, Request);
 
         try
         {

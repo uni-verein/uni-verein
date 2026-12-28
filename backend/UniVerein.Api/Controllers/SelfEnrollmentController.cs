@@ -1,3 +1,4 @@
+using UniVerein.Api.Services.Accounts;
 using System.Collections.Generic;
 using System.Net;
 using System.Threading.Tasks;
@@ -32,13 +33,15 @@ public class SelfEnrollmentController : ControllerBase
     private readonly TenantRepository _repo;
     private readonly PendingSelfEnrollmentService _pendingSelfEnrollmentService;
     private readonly ReferenceDataService _referenceDataService;
+    private readonly IPublicBaseUrlResolver _baseUrl;
 
     public SelfEnrollmentController(TenantRepository repo, PendingSelfEnrollmentService pendingSelfEnrollmentService,
-        ReferenceDataService referenceDataService)
+        ReferenceDataService referenceDataService, IPublicBaseUrlResolver baseUrl)
     {
         _repo = repo;
         _pendingSelfEnrollmentService = pendingSelfEnrollmentService;
         _referenceDataService = referenceDataService;
+        _baseUrl = baseUrl;
     }
 
     private async Task<EnrollFormSettingsEntity?> GetEnabledSettingsAsync()
@@ -100,8 +103,8 @@ public class SelfEnrollmentController : ControllerBase
                 moreInfo: "Self-enrollment is currently not enabled for this club."));
         }
 
-        WebPageConfigEntity? config = await _repo.Query<WebPageConfigEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
-        if (string.IsNullOrEmpty(config?.PublicBaseUrl))
+        string? publicBaseUrl = await _baseUrl.ResolveAsync();
+        if (string.IsNullOrEmpty(publicBaseUrl))
         {
             Log.Error(
                 "SelfEnrollmentController: CreateAsync -> Self-enrollment is enabled but no public base URL is configured. " +
@@ -119,7 +122,7 @@ public class SelfEnrollmentController : ControllerBase
                 moreInfo: "The legal information must be accepted."));
         }
 
-        string confirmBaseUrl = $"{config.PublicBaseUrl.TrimEnd('/')}/enroll/confirm";
+        string confirmBaseUrl = $"{publicBaseUrl}/enroll/confirm";
         PendingSelfEnrollmentSubmitResult result = await _pendingSelfEnrollmentService.SubmitAsync(request,
             HttpContext.GetClientIpAddress(), confirmBaseUrl);
 

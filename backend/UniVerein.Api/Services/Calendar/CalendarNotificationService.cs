@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using UniVerein.Api.ApiRequests;
+using UniVerein.Api.Services.Accounts;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
 using UniVerein.DAL.Entities.Enums;
@@ -16,11 +17,13 @@ public class CalendarNotificationService
 
     private readonly TenantRepository _repo;
     private readonly CalendarMailQueue _mailQueue;
+    private readonly IPublicBaseUrlResolver _baseUrl;
 
-    public CalendarNotificationService(TenantRepository repo, CalendarMailQueue mailQueue)
+    public CalendarNotificationService(TenantRepository repo, CalendarMailQueue mailQueue, IPublicBaseUrlResolver baseUrl)
     {
         _repo = repo;
         _mailQueue = mailQueue;
+        _baseUrl = baseUrl;
     }
 
     public async Task NotifyInvitedAsync(CalendarEventEntity calendarEvent, UserEntity actor,
@@ -142,9 +145,7 @@ public class CalendarNotificationService
 
     private async Task<string?> BaseUrlAsync()
     {
-        return await _repo.Query<WebPageConfigEntity>()
-            .Select(c => c.PublicBaseUrl)
-            .FirstOrDefaultAsync();
+        return await _baseUrl.ResolveAsync();
     }
 
     private static string? EventLink(string? baseUrl, Guid eventId)

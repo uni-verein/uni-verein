@@ -96,9 +96,9 @@ public class MailServiceTests : IntegrationTestBase
         {
             await db.MailSettings.AddAsync(new MailSettingsEntity()
             {
-                SmtpServer = "localhost",
+                SmtpServer = "127.0.0.1",
                 Port = 2521,
-                ImapServer = "localhost",
+                ImapServer = "127.0.0.1",
                 ImapPort = 2521,
                 Username = "test",
                 Password = cryptoService.Encrypt("test"),

@@ -144,7 +144,7 @@ public class TwoFactorService
 
     private byte[] Sign(string payload)
     {
-        using HMACSHA256 hmac = new(_keys.GetJwtSigningKey());
+        using HMACSHA256 hmac = new(_keys.GetJwtSigningKey(_repo.CurrentTenantId));
         return hmac.ComputeHash(Encoding.UTF8.GetBytes($"2fa-challenge:{payload}"));
     }
 

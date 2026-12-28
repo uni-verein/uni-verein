@@ -30,5 +30,19 @@ public class TenantConnectionInterceptor : DbConnectionInterceptor
         await _initializer.InitializeAsync(connection, CurrentTenantId, cancellationToken);
     }
 
+    public override InterceptionResult ConnectionClosing(DbConnection connection, ConnectionEventData eventData,
+        InterceptionResult result)
+    {
+        _initializer.ResetAsync(connection).GetAwaiter().GetResult();
+        return result;
+    }
+
+    public override async ValueTask<InterceptionResult> ConnectionClosingAsync(DbConnection connection,
+        ConnectionEventData eventData, InterceptionResult result)
+    {
+        await _initializer.ResetAsync(connection);
+        return result;
+    }
+
     private Guid CurrentTenantId => _tenant?.TenantId ?? TenantEntity.DefaultId;
 }

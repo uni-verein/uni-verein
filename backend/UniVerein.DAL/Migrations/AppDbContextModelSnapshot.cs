@@ -547,8 +547,6 @@ namespace UniVerein.DAL.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("MemberId");
-
                     b.HasIndex("TenantId", "DueDate");
 
                     b.HasIndex("TenantId", "MemberId");
@@ -917,7 +915,7 @@ namespace UniVerein.DAL.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CategoryId");
+                    b.HasIndex("TenantId", "CategoryId");
 
                     b.HasIndex("TenantId", "IncomeDate");
 
@@ -1230,7 +1228,7 @@ namespace UniVerein.DAL.Migrations
 
                     b.HasIndex("ContributionPlanId");
 
-                    b.HasIndex("MemberCategoryId");
+                    b.HasIndex("TenantId", "MemberCategoryId");
 
                     b.HasIndex("TenantId", "MemberNumber");
 
@@ -1646,9 +1644,9 @@ namespace UniVerein.DAL.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CategoryId");
-
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "CategoryId");
 
                     b.HasIndex("TenantId", "ReceiptDate");
 
@@ -2290,16 +2288,17 @@ namespace UniVerein.DAL.Migrations
 
             modelBuilder.Entity("UniVerein.DAL.Entities.ContributionEntity", b =>
                 {
-                    b.HasOne("UniVerein.DAL.Entities.MemberEntity", "MemberEntity")
-                        .WithMany()
-                        .HasForeignKey("MemberId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("UniVerein.DAL.Entities.TenantEntity", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("UniVerein.DAL.Entities.MemberEntity", "MemberEntity")
+                        .WithMany()
+                        .HasForeignKey("TenantId", "MemberId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("MemberEntity");
@@ -2368,15 +2367,16 @@ namespace UniVerein.DAL.Migrations
 
             modelBuilder.Entity("UniVerein.DAL.Entities.IncomeEntity", b =>
                 {
-                    b.HasOne("UniVerein.DAL.Entities.IncomeCategoryEntity", "Category")
-                        .WithMany()
-                        .HasForeignKey("CategoryId");
-
                     b.HasOne("UniVerein.DAL.Entities.TenantEntity", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("UniVerein.DAL.Entities.IncomeCategoryEntity", "Category")
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CategoryId")
+                        .HasPrincipalKey("TenantId", "Id");
 
                     b.Navigation("Category");
                 });
@@ -2414,15 +2414,16 @@ namespace UniVerein.DAL.Migrations
                         .WithMany()
                         .HasForeignKey("ContributionPlanId");
 
-                    b.HasOne("UniVerein.DAL.Entities.MemberCategoryEntity", "MemberCategory")
-                        .WithMany()
-                        .HasForeignKey("MemberCategoryId");
-
                     b.HasOne("UniVerein.DAL.Entities.TenantEntity", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("UniVerein.DAL.Entities.MemberCategoryEntity", "MemberCategory")
+                        .WithMany()
+                        .HasForeignKey("TenantId", "MemberCategoryId")
+                        .HasPrincipalKey("TenantId", "Id");
 
                     b.Navigation("ContributionPlan");
 
@@ -2489,10 +2490,6 @@ namespace UniVerein.DAL.Migrations
 
             modelBuilder.Entity("UniVerein.DAL.Entities.ReceiptEntity", b =>
                 {
-                    b.HasOne("UniVerein.DAL.Entities.ReceiptCategoryEntity", "Category")
-                        .WithMany()
-                        .HasForeignKey("CategoryId");
-
                     b.HasOne("UniVerein.DAL.Entities.TenantEntity", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
@@ -2502,6 +2499,11 @@ namespace UniVerein.DAL.Migrations
                     b.HasOne("UniVerein.DAL.Entities.UserEntity", "User")
                         .WithMany()
                         .HasForeignKey("UserId");
+
+                    b.HasOne("UniVerein.DAL.Entities.ReceiptCategoryEntity", "Category")
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CategoryId")
+                        .HasPrincipalKey("TenantId", "Id");
 
                     b.Navigation("Category");
 

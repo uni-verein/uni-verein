@@ -1,3 +1,4 @@
+using UniVerein.Api.Services.Accounts;
 using System;
 using System.Linq;
 using System.Threading;
@@ -74,8 +75,7 @@ public class LoginNotificationBackgroundService : BackgroundService
             return;
         }
 
-        string? baseUrl = await repo.Query<WebPageConfigEntity>().Select(c => c.PublicBaseUrl).FirstOrDefaultAsync();
-        string? link = string.IsNullOrWhiteSpace(baseUrl) ? null : baseUrl.TrimEnd('/');
+        string? link = job.BaseUrl ?? await scope.ServiceProvider.GetRequiredService<IPublicBaseUrlResolver>().ResolveAsync();
 
         EmailRequest request = LoginNotificationMailBuilder.Build(user.Username, job, link);
         List<EmailResult> results = await mailSender.SendBatchAsync([(new Recipient { Email = email }, request)]);

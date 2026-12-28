@@ -1,6 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
+using UniVerein.Api.Security;
 using UniVerein.DAL.Entities;
 using UniVerein.DAL.Entities.Enums;
 using Microsoft.Extensions.Configuration;
@@ -39,9 +39,13 @@ public static class JwtTestHelper
         TimeSpan? lifetime = null,
         string? securityStamp = TestSecurityStamp,
         Guid? tenantId = null,
-        bool includeTenant = true)
+        bool includeTenant = true,
+        Guid? signingTenantId = null,
+        Guid? audienceTenantId = null)
     {
-        SymmetricSecurityKey key = new(Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!));
+        Guid tokenTenantId = tenantId ?? TenantEntity.DefaultId;
+        SymmetricSecurityKey key = new(new ConfigurationKeyProvider(configuration)
+            .GetJwtSigningKey(signingTenantId ?? tokenTenantId));
         SigningCredentials creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         List<Claim> claims = new()
@@ -53,11 +57,11 @@ public static class JwtTestHelper
         if (securityStamp != null)
             claims.Add(new Claim("security_stamp", securityStamp));
         if (includeTenant)
-            claims.Add(new Claim("tenant_id", (tenantId ?? TenantEntity.DefaultId).ToString()));
+            claims.Add(new Claim("tenant_id", tokenTenantId.ToString()));
 
         JwtSecurityToken token = new JwtSecurityToken(
             issuer: configuration["Jwt:Issuer"],
-            audience: configuration["Jwt:Issuer"],
+            audience: TokenAudience.For(audienceTenantId ?? tokenTenantId),
             claims: claims,
             expires: DateTime.UtcNow.Add(lifetime ?? TimeSpan.FromHours(1)),
             signingCredentials: creds);

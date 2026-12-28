@@ -260,9 +260,9 @@ public class TenancyContractTests : IntegrationTestBase
         {
             await db.MailSettings.AddAsync(new MailSettingsEntity
             {
-                SmtpServer = "localhost",
+                SmtpServer = "127.0.0.1",
                 Port = 2599,
-                ImapServer = "localhost",
+                ImapServer = "127.0.0.1",
                 ImapPort = 2599,
                 Username = "test",
                 Password = crypto.Encrypt("test"),

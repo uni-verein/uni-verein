@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -24,6 +25,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using UniVerein.Api.Services.Demo;
@@ -61,6 +63,11 @@ namespace UniVerein.Api
             });
 
             string? connectionString = _configuration.GetConnectionString("Default");
+
+            services.TryAddScoped<ITenantConnectionInitializer>(sp =>
+                sp.GetRequiredService<IConfiguration>().GetValue<bool>(TenancyOptions.RowLevelSecurityKey)
+                    ? new PostgresTenantConnectionInitializer()
+                    : new NoOpTenantConnectionInitializer());
 
             services.AddUniVereinData(string.IsNullOrEmpty(connectionString)
                 ? null
@@ -143,7 +150,6 @@ namespace UniVerein.Api
                         ValidateIssuer = true,
                         ValidateAudience = true,
                         ValidIssuer = _configuration["Jwt:Issuer"],
-                        ValidAudience = _configuration["Jwt:Issuer"],
                         ValidateIssuerSigningKey = true
                     };
 
@@ -201,8 +207,21 @@ namespace UniVerein.Api
                 });
 
             services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-                .Configure<IKeyProvider>((options, keys) =>
-                    options.TokenValidationParameters.IssuerSigningKey = new SymmetricSecurityKey(keys.GetJwtSigningKey()));
+                .Configure<IKeyProvider, IHttpContextAccessor>((options, keys, accessor) =>
+                {
+                    options.TokenValidationParameters.IssuerSigningKeyResolver = (_, _, _, _) =>
+                    {
+                        Guid? tenantId = CurrentTenantId(accessor);
+                        return tenantId == null
+                            ? []
+                            : [new SymmetricSecurityKey(keys.GetJwtSigningKey(tenantId.Value))];
+                    };
+                    options.TokenValidationParameters.AudienceValidator = (audiences, _, _) =>
+                    {
+                        Guid? tenantId = CurrentTenantId(accessor);
+                        return tenantId != null && audiences.Contains(TokenAudience.For(tenantId.Value));
+                    };
+                });
 
             services.AddAuthorization(options =>
             {
@@ -303,6 +322,11 @@ namespace UniVerein.Api
             app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();
+        }
+
+        private static Guid? CurrentTenantId(IHttpContextAccessor accessor)
+        {
+            return accessor.HttpContext?.GetTenantResolution()?.TenantId;
         }
     }
 }

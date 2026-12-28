@@ -1,3 +1,4 @@
+using UniVerein.Api.Services.Accounts;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,12 +33,15 @@ public class CalendarFeedController : ControllerBase
 
     private readonly TenantRepository _repo;
     private readonly TimeProvider _timeProvider;
+    private readonly IPublicBaseUrlResolver _baseUrl;
     private readonly Guid _currentUserId;
 
-    public CalendarFeedController(TenantRepository repo, TimeProvider timeProvider, IHttpContextAccessor http)
+    public CalendarFeedController(TenantRepository repo, TimeProvider timeProvider, IHttpContextAccessor http,
+        IPublicBaseUrlResolver baseUrl)
     {
         _repo = repo;
         _timeProvider = timeProvider;
+        _baseUrl = baseUrl;
 
         string? userIdClaim = http.HttpContext?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         _currentUserId = Guid.TryParse(userIdClaim, out Guid id) ? id : Guid.Empty;
@@ -114,9 +118,9 @@ public class CalendarFeedController : ControllerBase
         feedToken.LastUsedAt = now;
         await _repo.SaveChangesAsync();
 
-        string? baseUrl = await _repo.Query<WebPageConfigEntity>().Select(c => c.PublicBaseUrl).FirstOrDefaultAsync();
+        string? baseUrl = await _baseUrl.ResolveAsync();
         string ics = CalendarIcsBuilder.Build("Uni-Verein", events, now,
-            e => string.IsNullOrWhiteSpace(baseUrl) ? null : $"{baseUrl.TrimEnd('/')}/?page=calendar&event={e.Id}");
+            e => baseUrl == null ? null : $"{baseUrl}/?page=calendar&event={e.Id}");
 
         Response.Headers.CacheControl = "private, max-age=300";
         return Content(ics, "text/calendar; charset=utf-8");

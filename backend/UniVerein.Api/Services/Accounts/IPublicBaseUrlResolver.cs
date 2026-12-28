@@ -8,5 +8,7 @@ public interface IPublicBaseUrlResolver
 {
     Task<string?> ResolveAsync();
 
-    void CaptureIfMissing(WebPageConfigEntity config, HttpRequest request);
+    string CandidateFor(HttpRequest request);
+
+    void Remember(WebPageConfigEntity config, HttpRequest request);
 }

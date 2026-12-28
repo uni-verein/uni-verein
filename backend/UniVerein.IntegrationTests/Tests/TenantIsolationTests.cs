@@ -14,6 +14,8 @@ using UniVerein.Api.ApiResults.Calendar;
 using UniVerein.Api.ApiResults.Receipt;
 using UniVerein.Api.Editions;
 using UniVerein.Api.Services;
+using UniVerein.Api.Services.Accounts;
+using UniVerein.Api.Tenancy;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
 using UniVerein.DAL.Entities.Enums;
@@ -174,6 +176,135 @@ public class TenantIsolationTests : IntegrationTestBase
         inB.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
+    [Theory]
+    [InlineData(false, false, HttpStatusCode.OK)]
+    [InlineData(true, false, HttpStatusCode.Unauthorized)]
+    [InlineData(false, true, HttpStatusCode.Unauthorized)]
+    public async Task Managed_ATokenMustBeSignedAndAddressedForTheTenantOfTheHost(bool signedWithOtherKey,
+        bool addressedToOtherTenant, HttpStatusCode expected)
+    {
+        // Arrange
+        string token = JwtTestHelper.CreateToken(GetService<IConfiguration>(), _a.AdminId, "admin", UserRole.ADMIN,
+            tenantId: _a.TenantId,
+            signingTenantId: signedWithOtherKey ? _b.TenantId : null,
+            audienceTenantId: addressedToOtherTenant ? _b.TenantId : null);
+
+        // Act
+        HttpResponseMessage response = await ManagedClient(HostA).WithBearerToken(token).GetAsync("/auth/me");
+
+        // Assert
+        response.StatusCode.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task Managed_ATokenThatClaimsAnotherTenantIsRejectedEvenWithItsOwnValidSignature()
+    {
+        // Arrange
+        string token = JwtTestHelper.CreateToken(GetService<IConfiguration>(), _b.AdminId, "admin", UserRole.ADMIN,
+            tenantId: _b.TenantId);
+
+        // Act
+        HttpResponseMessage inB = await ManagedClient(HostB).WithBearerToken(token).GetAsync("/auth/me");
+        HttpResponseMessage inA = await ManagedClient(HostA).WithBearerToken(token).GetAsync("/auth/me");
+
+        // Assert
+        inB.StatusCode.ShouldBe(HttpStatusCode.OK);
+        inA.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Managed_TheTokenOfALoginIsOnlyValidInTheTenantThatIssuedIt()
+    {
+        // Arrange
+        HttpResponseMessage login = await ManagedClient(HostA).PostAsJsonAsync("/auth/login",
+            new LoginRequest { Username = "admin", Password = PasswordA });
+        string token = (await login.Content.ReadFromJsonAsync<LoginApiResult>())!.Token;
+
+        // Act
+        HttpResponseMessage inA = await ManagedClient(HostA).WithBearerToken(token).GetAsync("/auth/me");
+        HttpResponseMessage inB = await ManagedClient(HostB).WithBearerToken(token).GetAsync("/auth/me");
+
+        // Assert
+        inA.StatusCode.ShouldBe(HttpStatusCode.OK);
+        inB.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData(HostA, PasswordA)]
+    [InlineData(HostB, PasswordB)]
+    public async Task Managed_TheSessionCookieBelongsToTheHostOnly(string host, string password)
+    {
+        // Act
+        HttpResponseMessage login = await ManagedClient(host).PostAsJsonAsync("/auth/login",
+            new LoginRequest { Username = "admin", Password = password });
+
+        // Assert
+        string cookie = login.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("uv_auth=", StringComparison.Ordinal));
+        cookie.ShouldNotContain("domain=", Case.Insensitive);
+        cookie.ShouldContain("httponly", Case.Insensitive);
+        cookie.ShouldContain("samesite=strict", Case.Insensitive);
+    }
+
+    [Fact]
+    public async Task Managed_ACalendarFeedLinksToTheHostOfItsOwnTenant()
+    {
+        // Arrange
+        string pathA = await CreateFeedWithEventAsync(_a, HostA, "https://stored.example.org");
+        string pathB = await CreateFeedWithEventAsync(_b, HostB, null);
+
+        // Act
+        string icsA = Unfold(await ManagedClient(HostA).GetStringAsync(pathA));
+        string icsB = Unfold(await ManagedClient(HostB).GetStringAsync(pathB));
+
+        // Assert
+        icsA.ShouldContain($"https://{HostA}/?page=calendar&event=");
+        icsA.ShouldNotContain("stored.example.org");
+        icsA.ShouldNotContain(HostB);
+        icsB.ShouldContain($"https://{HostB}/?page=calendar&event=");
+        icsB.ShouldNotContain(HostA);
+    }
+
+    [Fact]
+    public async Task WithoutARequest_EachTenantResolvesTheBaseUrlItStored()
+    {
+        // Arrange
+        await WithTenantContext(_a.TenantId, async db =>
+        {
+            (await db.WebPageConfigs.SingleAsync()).PublicBaseUrl = "https://club-a.example.org/";
+            await db.SaveChangesAsync();
+        });
+        await WithTenantContext(_b.TenantId, async db =>
+        {
+            (await db.WebPageConfigs.SingleAsync()).PublicBaseUrl = "https://club-b.example.org";
+            await db.SaveChangesAsync();
+        });
+
+        // Act
+        string? forA = await ResolveBaseUrlAsync(_a.TenantId);
+        string? forB = await ResolveBaseUrlAsync(_b.TenantId);
+
+        // Assert
+        forA.ShouldBe("https://club-a.example.org");
+        forB.ShouldBe("https://club-b.example.org");
+    }
+
+    [Fact]
+    public async Task WithoutARequest_ATenantWithoutAStoredBaseUrlGetsNoLinkAtAll()
+    {
+        // Arrange
+        await WithTenantContext(_a.TenantId, async db =>
+        {
+            (await db.WebPageConfigs.SingleAsync()).PublicBaseUrl = "https://club-a.example.org";
+            await db.SaveChangesAsync();
+        });
+
+        // Act
+        string? forB = await ResolveBaseUrlAsync(_b.TenantId);
+
+        // Assert
+        forB.ShouldBeNull();
+    }
+
     [Fact]
     public async Task Managed_AFeedTokenWorksOnlyInItsTenant()
     {
@@ -234,7 +365,7 @@ public class TenantIsolationTests : IntegrationTestBase
         {
             await db.MailSettings.AddAsync(new MailSettingsEntity
             {
-                SmtpServer = "localhost",
+                SmtpServer = "127.0.0.1",
                 Port = 25,
                 Username = "test",
                 Password = crypto.Encrypt("test"),
@@ -255,6 +386,26 @@ public class TenantIsolationTests : IntegrationTestBase
             (await db.WebPageConfigs.SingleAsync()).PublicBaseUrl.ShouldBe($"https://{HostA}"));
         await WithTenantContext(_b.TenantId, async db =>
             (await db.WebPageConfigs.SingleAsync()).PublicBaseUrl.ShouldBeNull());
+    }
+
+    [Fact]
+    public async Task Managed_AnAdminLoginReplacesAnOutdatedStoredBaseUrl()
+    {
+        // Arrange
+        await WithTenantContext(_a.TenantId, async db =>
+        {
+            (await db.WebPageConfigs.SingleAsync()).PublicBaseUrl = "https://old.example.test";
+            await db.SaveChangesAsync();
+        });
+
+        // Act
+        HttpResponseMessage response = await ManagedClient(HostA).PostAsJsonAsync("/auth/login",
+            new LoginRequest { Username = "admin", Password = PasswordA });
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ResolveBaseUrlAsync(_a.TenantId)).ShouldBe($"https://{HostA}");
+        (await ResolveBaseUrlAsync(_b.TenantId)).ShouldBeNull();
     }
 
     [Fact]
@@ -305,6 +456,41 @@ public class TenantIsolationTests : IntegrationTestBase
 
         // Assert
         statuses[2].ShouldBe(HttpStatusCode.TooManyRequests);
+    }
+
+    private static string Unfold(string ics)
+    {
+        return ics.Replace("\r\n ", string.Empty).Replace("\n ", string.Empty);
+    }
+
+    private async Task<string?> ResolveBaseUrlAsync(Guid tenantId)
+    {
+        using IServiceScope scope = _managed.Services.GetRequiredService<IServiceScopeFactory>().CreateTenantScope(tenantId);
+        return await scope.ServiceProvider.GetRequiredService<IPublicBaseUrlResolver>().ResolveAsync();
+    }
+
+    private async Task<string> CreateFeedWithEventAsync(TenantSeed tenant, string host, string? storedBaseUrl)
+    {
+        await WithTenantContext(tenant.TenantId, async db =>
+        {
+            if (storedBaseUrl != null)
+                (await db.WebPageConfigs.SingleAsync()).PublicBaseUrl = storedBaseUrl;
+
+            DateTimeOffset start = DateTimeOffset.UtcNow.AddDays(1);
+            db.CalendarEvents.Add(new CalendarEventEntity
+            {
+                Title = "Training",
+                StartAt = start,
+                EndAt = start.AddHours(1),
+                SeriesEndAt = start.AddHours(1),
+                OwnerUserId = tenant.AdminId,
+                Visibility = CalendarEventVisibility.CLUB
+            });
+            await db.SaveChangesAsync();
+        });
+
+        HttpResponseMessage created = await ManagedClient(host).WithBearerToken(TokenFor(tenant)).PostAsync("/calendar/feed/token", null);
+        return (await created.Content.ReadFromJsonAsync<CalendarFeedTokenResult>())!.Path;
     }
 
     private HttpClient ManagedClient(string host)

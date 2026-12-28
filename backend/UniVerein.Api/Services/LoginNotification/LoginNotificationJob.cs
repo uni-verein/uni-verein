@@ -11,9 +11,10 @@ public class LoginNotificationJob
     public string? UserAgent { get; }
     public DateTimeOffset OccurredAt { get; }
     public bool TwoFactorPending { get; }
+    public string? BaseUrl { get; }
 
     public LoginNotificationJob(Guid userId, string ipAddress, string? userAgent, DateTimeOffset occurredAt,
-        bool twoFactorPending, Guid? tenantId = null)
+        bool twoFactorPending, Guid? tenantId = null, string? baseUrl = null)
     {
         UserId = userId;
         IpAddress = ipAddress;
@@ -21,5 +22,6 @@ public class LoginNotificationJob
         OccurredAt = occurredAt;
         TwoFactorPending = twoFactorPending;
         TenantId = tenantId ?? TenantEntity.DefaultId;
+        BaseUrl = baseUrl;
     }
 }

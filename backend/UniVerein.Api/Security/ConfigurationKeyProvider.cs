@@ -1,6 +1,8 @@
 using System;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Configuration;
+using UniVerein.DAL.Entities;
 
 namespace UniVerein.Api.Security;
 
@@ -23,13 +25,17 @@ public class ConfigurationKeyProvider : IKeyProvider
         return ReadCryptoKey("HMAC_KEY");
     }
 
-    public byte[] GetJwtSigningKey()
+    public byte[] GetJwtSigningKey(Guid tenantId)
     {
         string? key = _configuration["Jwt:Key"];
         if (string.IsNullOrEmpty(key))
             throw new InvalidOperationException("The configuration Jwt:Key is required.");
 
-        return Encoding.UTF8.GetBytes(key);
+        byte[] masterKey = Encoding.UTF8.GetBytes(key);
+        if (tenantId == TenantEntity.DefaultId)
+            return masterKey;
+
+        return HMACSHA256.HashData(masterKey, Encoding.UTF8.GetBytes($"uv-jwt-signing:{tenantId:N}"));
     }
 
     private byte[] ReadCryptoKey(string name)

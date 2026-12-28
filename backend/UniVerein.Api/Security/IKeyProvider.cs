@@ -1,3 +1,5 @@
+using System;
+
 namespace UniVerein.Api.Security;
 
 public interface IKeyProvider
@@ -6,5 +8,5 @@ public interface IKeyProvider
 
     byte[] GetHmacKey();
 
-    byte[] GetJwtSigningKey();
+    byte[] GetJwtSigningKey(Guid tenantId);
 }

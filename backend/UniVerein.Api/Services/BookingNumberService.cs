@@ -4,6 +4,7 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Serilog;
 using UniVerein.DAL.Data;
 using UniVerein.DAL.Entities;
@@ -14,6 +15,7 @@ namespace UniVerein.Api.Services;
 public class BookingNumberService
 {
     private const int MaxNumberingAttempts = 3;
+    private const string NumberingLockName = "booking-number";
 
     private readonly TenantRepository _repo;
 
@@ -42,6 +44,11 @@ public class BookingNumberService
 
     public async Task AssignMissingAsync()
     {
+        await using IDbContextTransaction? ownTransaction = !_repo.HasTransaction
+            ? await _repo.BeginTransactionAsync()
+            : null;
+        await _repo.AcquireTenantLockAsync(NumberingLockName);
+
         List<(BookingKind Kind, DateTime PaymentDate, DateTimeOffset CreatedAt, Guid Id, Action<BookingNumberEntity> Bind)> pending = new();
 
         var contributions = await _repo.Query<ContributionEntity>()
@@ -80,6 +87,8 @@ public class BookingNumberService
         }
 
         await _repo.SaveChangesAsync();
+        if (ownTransaction != null)
+            await ownTransaction.CommitAsync();
     }
 
     public async Task<Dictionary<Guid, string>> GetContributionNumbersAsync(IReadOnlyCollection<Guid> ids)
@@ -111,6 +120,11 @@ public class BookingNumberService
     {
         for (int attempt = 1; attempt <= MaxNumberingAttempts; attempt++)
         {
+            await using IDbContextTransaction? ownTransaction = !_repo.HasTransaction
+                ? await _repo.BeginTransactionAsync()
+                : null;
+            await _repo.AcquireTenantLockAsync(NumberingLockName);
+
             BookingNumberEntity? existing = await _repo.Query<BookingNumberEntity>().FirstOrDefaultAsync(owner);
             if (existing != null)
             {
@@ -118,6 +132,8 @@ public class BookingNumberService
                     return null;
 
                 await _repo.SaveChangesAsync();
+                if (ownTransaction != null)
+                    await ownTransaction.CommitAsync();
                 return existing;
             }
 
@@ -131,6 +147,8 @@ public class BookingNumberService
             {
                 _repo.Add(draft);
                 await _repo.SaveChangesAsync();
+                if (ownTransaction != null)
+                    await ownTransaction.CommitAsync();
                 Log.Information("BookingNumberService: TryAssignAsync -> Booking number {Number} assigned.", draft.Number);
                 return draft;
             }

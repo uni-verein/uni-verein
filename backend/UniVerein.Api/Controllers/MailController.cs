@@ -252,7 +252,7 @@ public class MailController : ControllerBase
 
         WebPageConfigEntity? webPageConfig = await _repo.Query<WebPageConfigEntity>().FirstOrDefaultAsync(x => x.DeletedAt == null);
         if (webPageConfig != null)
-            _baseUrl.CaptureIfMissing(webPageConfig, Request);
+            _baseUrl.Remember(webPageConfig, Request);
 
         try
         {

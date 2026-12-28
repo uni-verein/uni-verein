@@ -29,13 +29,13 @@ public class JwtService
 
     public async Task<string> CreateTokenAsync(UserEntity userEntity)
     {
-        SymmetricSecurityKey key = new(_keys.GetJwtSigningKey());
+        SymmetricSecurityKey key = new(_keys.GetJwtSigningKey(userEntity.TenantId));
         SigningCredentials creds = new(key, SecurityAlgorithms.HmacSha256);
         ClaimsPrincipal principal = await _claimsFactory.CreateAsync(userEntity);
 
         JwtSecurityToken token = new(
             issuer: _config["Jwt:Issuer"],
-            audience: _config["Jwt:Issuer"],
+            audience: TokenAudience.For(userEntity.TenantId),
             claims: principal.Claims,
             expires: DateTime.UtcNow.Add(Lifetime),
             signingCredentials: creds

@@ -349,9 +349,9 @@ public class SelfEnrollmentNotificationServiceTests : IntegrationTestBase
         {
             await db.MailSettings.AddAsync(new MailSettingsEntity
             {
-                SmtpServer = "localhost",
+                SmtpServer = "127.0.0.1",
                 Port = 2524,
-                ImapServer = "localhost",
+                ImapServer = "127.0.0.1",
                 ImapPort = 2524,
                 Username = "test",
                 Password = _cryptoService.Encrypt("test"),

@@ -134,6 +134,14 @@ jobs:
         working-directory: backend
         run: dotnet build UniVerein.sln --no-restore --configuration Release
 
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
       - name: Run unit tests
         working-directory: backend
         env:
@@ -236,7 +244,7 @@ jobs:
             -v ${{ github.workspace }}/frontend:/work \
             -w /work \
             -e CI=true \
-            mcr.microsoft.com/playwright:v1.66.0-noble \
+            mcr.microsoft.com/playwright:v1.66.1-noble \
             npx playwright test
 
       - name: Upload Playwright report

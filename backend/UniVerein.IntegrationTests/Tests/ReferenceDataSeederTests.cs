@@ -28,6 +28,28 @@ public class ReferenceDataSeederTests : IntegrationTestBase
         return new ReferenceDataSeeder().SeedAsync(new TenantRepository(db));
     }
 
+    private async Task<ReferenceDataSnapshot> SnapshotAsync(Guid tenantId)
+    {
+        ReferenceDataSnapshot? snapshot = null;
+        await InTenantAsync(tenantId, async db =>
+        {
+            List<MemberCategoryEntity> categories = await db.MemberCategories.ToListAsync();
+            ReferenceDataService service = new(new TenantRepository(db));
+            MemberCategoryEntity all = categories.Single(x => x.Category == "ALL");
+            snapshot = new ReferenceDataSnapshot
+            {
+                CategoryKeys = categories.Select(x => x.Category).Order().ToList(),
+                CategoryIds = categories.Select(x => x.Id).ToList(),
+                StudentCategoryResolves = await service.GetStudentCategoryAsync() != null,
+                AllCategoryResolves = await service.IsAllCategoryAsync(all.Id),
+                DefaultPlanIds = await db.ContributionPlans.Where(x => x.IsDefault).Select(x => x.Id).ToListAsync(),
+                IncomeCategoryCount = await db.IncomeCategories.CountAsync(),
+                ReceiptCategoryCount = await db.ReceiptCategories.CountAsync()
+            };
+        });
+        return snapshot!;
+    }
+
     [Fact]
     public async Task Seed_InNewTenant_CreatesFiveCategoriesAndOneDefaultPlanWithOwnIds()
     {
@@ -51,6 +73,33 @@ public class ReferenceDataSeederTests : IntegrationTestBase
             ContributionPlanEntity plan = await db.ContributionPlans.SingleAsync();
             plan.IsDefault.ShouldBeTrue();
         });
+    }
+
+    [Fact]
+    public async Task SeedingEveryTenant_GivesEachTenantItsOwnSetOfReferenceData()
+    {
+        // Arrange
+        Guid otherTenant = await CreateTenantAsync();
+
+        // Act
+        await Factory.Services.GetRequiredService<IServiceScopeFactory>().ForEachTenantAsync(async services =>
+            await services.GetRequiredService<IReferenceDataSeeder>().SeedAsync(services.GetRequiredService<TenantRepository>()));
+
+        // Assert
+        ReferenceDataSnapshot first = await SnapshotAsync(TenantEntity.DefaultId);
+        ReferenceDataSnapshot second = await SnapshotAsync(otherTenant);
+        foreach (ReferenceDataSnapshot snapshot in new[] { first, second })
+        {
+            snapshot.CategoryKeys.ShouldBe(["ALL", "ALUMNI", "BOARD_OF_DIRECTORS", "OTHER", "STUDENT"]);
+            snapshot.StudentCategoryResolves.ShouldBeTrue();
+            snapshot.AllCategoryResolves.ShouldBeTrue();
+            snapshot.DefaultPlanIds.Count.ShouldBe(1);
+            snapshot.IncomeCategoryCount.ShouldBe(0);
+            snapshot.ReceiptCategoryCount.ShouldBe(0);
+        }
+
+        first.CategoryIds.Intersect(second.CategoryIds).ShouldBeEmpty();
+        first.DefaultPlanIds.Intersect(second.DefaultPlanIds).ShouldBeEmpty();
     }
 
     [Fact]

@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
@@ -73,6 +74,16 @@ try
             }
             await UserIdentityBackfillService.RunForAllTenantsAsync(app.Services.GetRequiredService<IServiceScopeFactory>());
         }
+    }
+
+    if (app.Configuration.GetValue<bool>(TenancyOptions.RowLevelSecurityKey))
+    {
+        using IServiceScope rlsScope = app.Services.CreateScope();
+        RowLevelSecurityReport report = await rlsScope.ServiceProvider.GetRequiredService<DatabaseAdministration>().VerifyRowLevelSecurityAsync();
+        if (report.IsSecure)
+            Log.Information("Row Level Security is active for every tenant table.");
+        foreach (string problem in report.Problems)
+            Log.Error("Row Level Security: {Problem}", problem);
     }
 
     app.MapGet("/health", () => Results.Ok()).AllowAnonymous();
