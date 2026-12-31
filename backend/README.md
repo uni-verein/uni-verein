@@ -1,7 +1,16 @@
 # Backend
 
-ASP.NET Core API (`UniVerein.Api`) with the EF Core data layer (`UniVerein.DAL`) and the integration
-tests (`UniVerein.IntegrationTests`).
+ASP.NET Core API, split into these projects:
+
+| Project                       | Content                                                                      |
+|-------------------------------|------------------------------------------------------------------------------|
+| `UniVerein.Api`               | The standalone host: `Program.cs` and configuration                             |
+| `UniVerein.Core`              | Controllers, services, hosted services, validators, security                 |
+| `UniVerein.Abstractions`      | The contracts another host implements or calls                               |
+| `UniVerein.DAL`               | The EF Core data layer with the migrations                                   |
+| `UniVerein.IntegrationTests`  | The integration tests                                                        |
+| `UniVerein.Testing`           | Test support and contract tests for hosts                                    |
+| `UniVerein.SampleHostTests`   | Sample host that inherits the contract tests                                 |
 For the full dev setup (`.env`, Docker stack, checks before a PR) see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Fake SMTP server (Papercut)

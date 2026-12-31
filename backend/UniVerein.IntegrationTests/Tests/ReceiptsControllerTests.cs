@@ -32,7 +32,7 @@ public class ReceiptsControllerTests : IntegrationTestBase
     private static readonly byte[] MinimalPdfBytes = Encoding.ASCII.GetBytes(
         "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
 
-    // The server serializes enums as strings (see Startup.ConfigureServices -> AddJsonOptions), but
+    // The server serializes enums as strings (see AddUniVereinCore -> AddJsonOptions), but
     // HttpContent's JSON extension methods use plain System.Text.Json defaults unless told otherwise.
     // Needed whenever a (de-)serialized DTO carries an enum property, e.g. ReceiptResult.PaymentMethod.
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)

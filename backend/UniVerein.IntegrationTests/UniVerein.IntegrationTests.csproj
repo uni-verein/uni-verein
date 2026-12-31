@@ -37,12 +37,14 @@
 
   <ItemGroup>
     <ProjectReference Include="..\UniVerein.Api\UniVerein.Api.csproj" />
+    <ProjectReference Include="..\UniVerein.Testing\UniVerein.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="appsettings.Testing.json">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
+    <Using Include="UniVerein.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="Resources\TenantRlsScript.sql">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

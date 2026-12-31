@@ -38,7 +38,7 @@ public class DemoModeTests : IntegrationTestBase
     public async Task DownloadBackup_InDemoMode_ReturnsForbiddenWithDemoErrorCode(string url)
     {
         // Arrange
-        using WebApplicationFactory<Startup> demoFactory = CreateDemoFactory();
+        using WebApplicationFactory<Program> demoFactory = CreateDemoFactory();
         HttpClient client = CreateAdminClient(demoFactory);
 
         // Act
@@ -57,7 +57,7 @@ public class DemoModeTests : IntegrationTestBase
     public async Task Restore_InDemoMode_ReturnsForbiddenWithoutRestoring(string fileName, string contentType)
     {
         // Arrange
-        using WebApplicationFactory<Startup> demoFactory = CreateDemoFactory();
+        using WebApplicationFactory<Program> demoFactory = CreateDemoFactory();
         HttpClient client = CreateAdminClient(demoFactory);
         using MultipartFormDataContent content = new();
         ByteArrayContent file = new(Encoding.UTF8.GetBytes("\\! id\n"));
@@ -78,7 +78,7 @@ public class DemoModeTests : IntegrationTestBase
     public async Task Backup_InDemoMode_StillRequiresAuthentication()
     {
         // Arrange
-        using WebApplicationFactory<Startup> demoFactory = CreateDemoFactory();
+        using WebApplicationFactory<Program> demoFactory = CreateDemoFactory();
         HttpClient client = demoFactory.CreateClient();
 
         // Act
@@ -146,12 +146,12 @@ public class DemoModeTests : IntegrationTestBase
         DemoMode.IsResetEnabled(configuration).ShouldBe(expected);
     }
 
-    private WebApplicationFactory<Startup> CreateDemoFactory()
+    private WebApplicationFactory<Program> CreateDemoFactory()
     {
         return Factory.WithWebHostBuilder(builder => builder.UseSetting(DemoMode.ConfigKey, "true"));
     }
 
-    private HttpClient CreateAdminClient(WebApplicationFactory<Startup> demoFactory)
+    private HttpClient CreateAdminClient(WebApplicationFactory<Program> demoFactory)
     {
         IConfiguration configuration = demoFactory.Services.GetRequiredService<IConfiguration>();
         return demoFactory.CreateClient(new WebApplicationFactoryClientOptions

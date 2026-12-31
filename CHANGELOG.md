@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.15.0] UV-107, UV-108, UV-109, UV-110
+
+### Changed
+
+- UV-110: **Package `UniVerein.Testing`.** A host inherits the tenant isolation and schema contract tests and runs them against its own `ITenantResolver`, `IFileStorage` and other contracts. Factories for SQLite and PostgreSQL, test data and fakes moved there from `UniVerein.IntegrationTests`; `UniVerein.SampleHostTests` shows the use of all three contract test classes; the schema test and the Row Level Security fixture need no host configuration. The hub connection contract no longer fails depending on timing. No change to the application.
+- UV-109: **Entry points for hosts.** A host builds the core with `AddUniVereinCore(configuration, options => …)`, `UseUniVereinCore()`, `InitializeUniVereinCoreAsync()` (migration, seeding and the Row Level Security check) and `MapUniVereinCore()`; the standalone host consists only of these calls. `UniVereinOptions` sets the edition in code (`Managed` still cannot come from the configuration), the receipt storage path, switched-off features and the two pipeline callbacks `BeforeAuthentication` (after the tenant resolution, before rate limiting and authentication) and `ConfigureAuthentication`. The middleware order is part of the contract.
+- UV-109: Core registrations use `TryAdd`, so a host can replace an implementation before or after `AddUniVereinCore`. The class `Startup` is gone. No change in behavior, no schema or configuration change.
+- UV-108: **The core is a library of its own.** Controllers, services, hosted services, validators and security moved from `UniVerein.Api` to `UniVerein.Core`, the contracts a host implements or calls to `UniVerein.Abstractions`. `UniVerein.Api` is only the standalone host. Namespaces are unchanged, the Docker image behaves as before and an existing installation updates without a step: there is no schema or configuration change, and the stored Data Protection keys stay readable because `UniVerein.Api` forwards the moved key decryptor type (open password reset and invitation links stay valid). This holds for the update only: a Data Protection key that 1.15.0 or later creates cannot be read by 1.14.0, so after going back to 1.14.0 the links made with such a key no longer work and have to be sent again.
+- UV-109: The demo reset never runs in the edition `Managed`, even if `Demo__Enabled` is set, so a stray environment variable cannot delete the data of a hosted tenant.
+- UV-109: The log messages for rejected tokens, failed or forbidden requests and exceeded rate limits start with `UniVereinAuthenticationExtensions:` or `UniVereinRateLimitingExtensions:` instead of `Startup:`. Adjust log filters that search for the old prefix.
+- UV-107: **`ITenantProvider` is now `ITenantContext`.** A pure rename before the core is split into packages, because the name becomes a public contract. No change in behavior.
+- UV-107: `ForEachTenantAsync` takes an optional degree of parallelism (default `1`, one tenant after the other as before). A tenant that fails no longer keeps the tenants after it from being processed: every tenant runs, then the error is reported (several errors as `AggregateException`). With one tenant nothing changes, there is no schema change and an existing installation needs no step.
+
 ## [1.14.0] UV-101, UV-102, UV-103, UV-104, UV-105, UV-106
 
 ### Security

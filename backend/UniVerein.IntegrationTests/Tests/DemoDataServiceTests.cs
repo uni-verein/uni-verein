@@ -8,6 +8,7 @@ using Shouldly;
 using UniVerein.Api;
 using UniVerein.Api.ApiResults;
 using UniVerein.Api.Extensions;
+using UniVerein.Api.Models.Enums;
 using UniVerein.Api.Services;
 using UniVerein.Api.Services.Demo;
 using UniVerein.Api.Tenancy;
@@ -23,7 +24,7 @@ namespace UniVerein.IntegrationTests.Tests;
 public class DemoDataServiceTests : IAsyncLifetime
 {
     private UniVereinWebApplicationFactory _baseFactory = null!;
-    private WebApplicationFactory<Startup> _demoFactory = null!;
+    private WebApplicationFactory<Program> _demoFactory = null!;
     private string _receiptsDirectory = null!;
 
     public async Task InitializeAsync()
@@ -201,6 +202,36 @@ public class DemoDataServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ResetAsync_InTheManagedEdition_DeletesNothing()
+    {
+        // Arrange
+        await ResetAsync(_demoFactory);
+        string strayFile = Path.Combine(_receiptsDirectory, Guid.NewGuid().ToString());
+        await File.WriteAllTextAsync(strayFile, "customer data");
+        using (IServiceScope scope = _demoFactory.Services.CreateScope())
+        {
+            AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Incomes.Add(new IncomeEntity { Payer = "Customer", Amount = 1, IncomeDate = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        using WebApplicationFactory<Program> managedFactory = _demoFactory.WithEdition(Edition.MANAGED);
+
+        // Act
+        bool result = await TryResetAsync(managedFactory);
+
+        // Assert
+        result.ShouldBeFalse();
+        using (IServiceScope scope = _demoFactory.Services.CreateScope())
+        {
+            AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Incomes.AnyAsync(i => i.Payer == "Customer")).ShouldBeTrue();
+        }
+
+        File.Exists(strayFile).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task ResetAsync_WithOneTenant_ReturnsTrue()
     {
         // Act
@@ -294,12 +325,12 @@ public class DemoDataServiceTests : IAsyncLifetime
         delay.TotalHours.ShouldBe(expectedHours);
     }
 
-    private static async Task ResetAsync(WebApplicationFactory<Startup> factory)
+    private static async Task ResetAsync(WebApplicationFactory<Program> factory)
     {
         (await TryResetAsync(factory)).ShouldBeTrue();
     }
 
-    private static async Task<bool> TryResetAsync(WebApplicationFactory<Startup> factory)
+    private static async Task<bool> TryResetAsync(WebApplicationFactory<Program> factory)
     {
         using IServiceScope scope = factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<DemoDataService>().ResetAsync();

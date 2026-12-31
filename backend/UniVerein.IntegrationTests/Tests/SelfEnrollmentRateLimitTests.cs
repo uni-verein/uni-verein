@@ -127,7 +127,7 @@ public class SelfEnrollmentRateLimitTests : IntegrationTestBase
     private HttpClient CreateClientWithRateLimit(int? permitLimit = null, int? readPermitLimit = null,
         int? confirmPermitLimit = null, int? embedPolicyPermitLimit = null)
     {
-        WebApplicationFactory<UniVerein.Api.Startup> limitedFactory = Factory.WithWebHostBuilder(builder =>
+        WebApplicationFactory<Program> limitedFactory = Factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) =>
             {

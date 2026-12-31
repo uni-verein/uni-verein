@@ -58,7 +58,7 @@ public class TenancyContractTests : IntegrationTestBase
     public void TheHost_InManagedWithoutAResolverOfItsOwn_DoesNotStart()
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = Factory.WithEditionOnly(Edition.MANAGED);
+        using WebApplicationFactory<Program> factory = Factory.WithEditionOnly(Edition.MANAGED);
 
         // Act
         Action act = () => factory.CreateClient();
@@ -71,7 +71,7 @@ public class TenancyContractTests : IntegrationTestBase
     public async Task TheHost_InManagedWithAResolverOfItsOwn_Starts()
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = Factory.WithEdition(Edition.MANAGED);
+        using WebApplicationFactory<Program> factory = Factory.WithEdition(Edition.MANAGED);
         HttpClient client = factory.CreateClient();
         client.DefaultRequestHeaders.Host = "localhost";
 
@@ -157,7 +157,7 @@ public class TenancyContractTests : IntegrationTestBase
         using IServiceScope scope = factory.CreateScope(tenantId);
 
         // Assert
-        scope.ServiceProvider.GetRequiredService<ITenantProvider>().TenantId.ShouldBe(tenantId);
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().TenantId.ShouldBe(tenantId);
     }
 
     [Fact]

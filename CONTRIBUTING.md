@@ -286,7 +286,8 @@ to the core are welcome as long as they follow these rules.
 
 ### Contract changes
 
-Interfaces, option classes and events in `UniVerein.Api` that the extension implements or replaces
+Interfaces, option classes and events in `UniVerein.Abstractions` (and the public entry points of
+`UniVerein.Core` and `UniVerein.DAL`) that the extension implements or replaces
 are an API surface:
 
 - They follow [SemVer](https://semver.org). A new optional contract is a minor change, a breaking
@@ -296,6 +297,7 @@ are an API surface:
   changes in **bold**.
 - A new or changed contract needs a contract test in `UniVerein.IntegrationTests` (see
   `TenancyContractTests`) that states the expected behaviour of any implementation.
+- A test that every host has to pass belongs in `UniVerein.Testing`, which closed hosts inherit from.
 
 ### Conventions
 

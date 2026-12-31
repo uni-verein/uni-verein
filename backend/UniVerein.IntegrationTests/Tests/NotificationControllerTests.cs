@@ -166,7 +166,7 @@ public class NotificationControllerTests : IntegrationTestBase
 
     private HttpClient CreateClientWithVersion(string? version)
     {
-        WebApplicationFactory<UniVerein.Api.Startup> versionedFactory = Factory.WithWebHostBuilder(builder =>
+        WebApplicationFactory<Program> versionedFactory = Factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) =>
             {

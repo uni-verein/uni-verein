@@ -49,7 +49,7 @@ public class AuthLoginRateLimitTests : IntegrationTestBase
     // ---------------------------------------------------------------
     private HttpClient CreateClientWithRateLimit(int permitLimit)
     {
-        WebApplicationFactory<UniVerein.Api.Startup> limitedFactory = Factory.WithWebHostBuilder(builder =>
+        WebApplicationFactory<Program> limitedFactory = Factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) =>
             {

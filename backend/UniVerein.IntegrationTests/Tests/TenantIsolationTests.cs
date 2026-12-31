@@ -37,7 +37,7 @@ public class TenantIsolationTests : IntegrationTestBase
         "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
 
     private readonly TestTenantHosts _hosts = new();
-    private WebApplicationFactory<Startup> _managed = null!;
+    private WebApplicationFactory<Program> _managed = null!;
     private TenantSeed _a = null!;
     private TenantSeed _b = null!;
 
@@ -412,7 +412,7 @@ public class TenantIsolationTests : IntegrationTestBase
     public async Task Managed_TheRateLimitCountsPerTenant()
     {
         // Arrange
-        using WebApplicationFactory<Startup> limited = _managed.WithWebHostBuilder(builder =>
+        using WebApplicationFactory<Program> limited = _managed.WithWebHostBuilder(builder =>
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
                 new Dictionary<string, string?> { ["RateLimiting:AuthLogin:PermitLimit"] = "2" })));
         HttpClient ClientFor(string host)
@@ -440,7 +440,7 @@ public class TenantIsolationTests : IntegrationTestBase
     public async Task Standalone_TheRateLimitStillCountsPerClientIp()
     {
         // Arrange
-        using WebApplicationFactory<Startup> limited = Factory.WithWebHostBuilder(builder =>
+        using WebApplicationFactory<Program> limited = Factory.WithWebHostBuilder(builder =>
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
                 new Dictionary<string, string?> { ["RateLimiting:AuthLogin:PermitLimit"] = "2" })));
         LoginRequest wrong = new() { Username = "nobody", Password = "wrong" };

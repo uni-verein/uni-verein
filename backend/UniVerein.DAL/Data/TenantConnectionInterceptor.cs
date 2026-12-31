@@ -11,9 +11,9 @@ namespace UniVerein.DAL.Data;
 public class TenantConnectionInterceptor : DbConnectionInterceptor
 {
     private readonly ITenantConnectionInitializer _initializer;
-    private readonly ITenantProvider? _tenant;
+    private readonly ITenantContext? _tenant;
 
-    public TenantConnectionInterceptor(ITenantConnectionInitializer initializer, ITenantProvider? tenant = null)
+    public TenantConnectionInterceptor(ITenantConnectionInitializer initializer, ITenantContext? tenant = null)
     {
         _initializer = initializer;
         _tenant = tenant;

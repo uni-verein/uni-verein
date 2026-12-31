@@ -1,6 +1,6 @@
 # Third-Party Notices (Frontend)
 
-Generated automatically on 2026-12-28
+Generated automatically on 2026-12-27
 
 | Package | Version | License |
 |---------|---------|---------|

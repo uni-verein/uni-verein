@@ -1207,7 +1207,7 @@ public class UsersControllerTests : IntegrationTestBase
         await WithDbContext(async db =>
         {
             AuditLogEntity? auditLog = await db.AuditLogs.FirstOrDefaultAsync(l =>
-                l.Entity == nameof(UserEntity) && l.Data.Contains(request.Username));
+                l.Entity == nameof(UserEntity) && l.Data.Contains(request.Username!));
             auditLog.ShouldNotBeNull();
             auditLog!.Action.ShouldBe(nameof(AuditLogActions.CREATE));
             auditLog.Data.ShouldNotContain(request.Password!);

@@ -1,6 +1,6 @@
 # Third-Party Notices (Backend)
 
-Generated automatically on 2026-12-28
+Generated automatically on 2026-12-27
 
 | Package | Version | License |
 |---------|---------|---------|
@@ -39,12 +39,12 @@ Generated automatically on 2026-12-28
 | Microsoft.AspNetCore.SignalR.Common | 10.0.16 | MIT |
 | Microsoft.AspNetCore.SignalR.Protocols.Json | 10.0.16 | MIT |
 | Microsoft.AspNetCore.TestHost | 10.0.16 | MIT |
-| Microsoft.Bcl.AsyncInterfaces | 8.0.0 | MIT |
-| Microsoft.Bcl.Cryptography | 10.0.2 | MIT |
+| Microsoft.Bcl.AsyncInterfaces | 10.0.16 | MIT |
+| Microsoft.Bcl.Cryptography | 10.0.16 | MIT |
 | Microsoft.Bcl.HashCode | 1.1.1 | MIT |
-| Microsoft.Bcl.TimeProvider | 8.0.1 | MIT |
+| Microsoft.Bcl.TimeProvider | 10.0.16 | MIT |
 | Microsoft.Build.Framework | 18.0.2 | MIT |
-| Microsoft.CSharp | 4.7.0 | MIT |
+| Microsoft.CSharp | 4.3.0 | MS-EULA |
 | Microsoft.CodeAnalysis.Analyzers | 3.11.0 | MIT |
 | Microsoft.CodeAnalysis.BannedApiAnalyzers | 5.6.0 | MIT |
 | Microsoft.CodeAnalysis.CSharp | 5.0.0 | MIT |
@@ -63,29 +63,29 @@ Generated automatically on 2026-12-28
 | Microsoft.EntityFrameworkCore.Sqlite.Core | 10.0.16 | MIT |
 | Microsoft.Extensions.Caching.Abstractions | 10.0.16 | MIT |
 | Microsoft.Extensions.Caching.Memory | 10.0.16 | MIT |
-| Microsoft.Extensions.Configuration | 11.0.0 | MIT |
+| Microsoft.Extensions.Configuration | 10.0.16 | MIT |
 | Microsoft.Extensions.Configuration.Abstractions | 10.0.16 | MIT |
-| Microsoft.Extensions.Configuration.Binder | 11.0.0 | MIT |
+| Microsoft.Extensions.Configuration.Binder | 10.0.16 | MIT |
 | Microsoft.Extensions.Configuration.CommandLine | 10.0.16 | MIT |
 | Microsoft.Extensions.Configuration.EnvironmentVariables | 10.0.16 | MIT |
 | Microsoft.Extensions.Configuration.FileExtensions | 10.0.16 | MIT |
 | Microsoft.Extensions.Configuration.Json | 10.0.16 | MIT |
 | Microsoft.Extensions.Configuration.UserSecrets | 10.0.16 | MIT |
 | Microsoft.Extensions.DependencyInjection | 10.0.16 | MIT |
-| Microsoft.Extensions.DependencyInjection.Abstractions | 8.0.0 | MIT |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.16 | MIT |
 | Microsoft.Extensions.DependencyModel | 10.0.16 | MIT |
 | Microsoft.Extensions.Diagnostics | 10.0.16 | MIT |
-| Microsoft.Extensions.Diagnostics.Abstractions | 11.0.0 | MIT |
+| Microsoft.Extensions.Diagnostics.Abstractions | 10.0.16 | MIT |
 | Microsoft.Extensions.Features | 10.0.16 | MIT |
-| Microsoft.Extensions.FileProviders.Abstractions | 11.0.0 | MIT |
+| Microsoft.Extensions.FileProviders.Abstractions | 10.0.16 | MIT |
 | Microsoft.Extensions.FileProviders.Physical | 10.0.16 | MIT |
 | Microsoft.Extensions.FileSystemGlobbing | 10.0.16 | MIT |
 | Microsoft.Extensions.Hosting | 10.0.16 | MIT |
-| Microsoft.Extensions.Hosting.Abstractions | 11.0.0 | MIT |
+| Microsoft.Extensions.Hosting.Abstractions | 10.0.16 | MIT |
 | Microsoft.Extensions.Identity.Core | 10.0.16 | MIT |
 | Microsoft.Extensions.Identity.Stores | 10.0.16 | MIT |
 | Microsoft.Extensions.Logging | 10.0.16 | MIT |
-| Microsoft.Extensions.Logging.Abstractions | 8.0.0 | MIT |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT |
 | Microsoft.Extensions.Logging.Configuration | 10.0.16 | MIT |
 | Microsoft.Extensions.Logging.Console | 10.0.16 | MIT |
 | Microsoft.Extensions.Logging.Debug | 10.0.16 | MIT |
@@ -96,12 +96,12 @@ Generated automatically on 2026-12-28
 | Microsoft.Extensions.Primitives | 10.0.16 | MIT |
 | Microsoft.Extensions.TimeProvider.Testing | 11.1.0 | MIT |
 | Microsoft.IO.Redist | 6.0.1 | MIT |
-| Microsoft.IdentityModel.Abstractions | 8.19.2 | MIT |
-| Microsoft.IdentityModel.JsonWebTokens | 8.19.2 | MIT |
-| Microsoft.IdentityModel.Logging | 8.19.2 | MIT |
+| Microsoft.IdentityModel.Abstractions | 8.26.0 | MIT |
+| Microsoft.IdentityModel.JsonWebTokens | 8.26.0 | MIT |
+| Microsoft.IdentityModel.Logging | 8.26.0 | MIT |
 | Microsoft.IdentityModel.Protocols | 8.19.2 | MIT |
 | Microsoft.IdentityModel.Protocols.OpenIdConnect | 8.19.2 | MIT |
-| Microsoft.IdentityModel.Tokens | 8.19.2 | MIT |
+| Microsoft.IdentityModel.Tokens | 8.26.0 | MIT |
 | Microsoft.NET.Test.Sdk | 18.13.0 | MIT |
 | Microsoft.NETCore.Platforms | 1.1.0 | MS-EULA |
 | Microsoft.NETCore.Targets | 1.1.0 | MS-EULA |
@@ -125,16 +125,16 @@ Generated automatically on 2026-12-28
 | QuestPDF | 2026.9.2 | LICENSE.md |
 | RBush.Signed | 4.0.0 | MIT |
 | SQLite | 3.53.4 | LICENSE.txt |
-| SQLitePCLRaw.bundle_e_sqlite3 | 2.1.14 | Apache-2.0 |
+| SQLitePCLRaw.bundle_e_sqlite3 | 3.0.5 | Apache-2.0 |
 | SQLitePCLRaw.config.e_sqlite3 | 3.0.5 | Apache-2.0 |
-| SQLitePCLRaw.core | 2.1.14 | Apache-2.0 |
+| SQLitePCLRaw.core | 3.0.5 | Apache-2.0 |
 | SQLitePCLRaw.lib.e_sqlite3 | 2.1.14 | Apache-2.0 |
 | SQLitePCLRaw.lib.e_sqlite3.android | 2.1.14 | Apache-2.0 |
 | SQLitePCLRaw.lib.e_sqlite3.ios | 2.1.14 | Apache-2.0 |
 | SQLitePCLRaw.lib.e_sqlite3.tvos | 2.1.14 | Apache-2.0 |
 | SQLitePCLRaw.provider.dynamic_cdecl | 2.1.14 | Apache-2.0 |
-| SQLitePCLRaw.provider.e_sqlite3 | 2.1.14 | Apache-2.0 |
-| SQLitePCLRaw.provider.internal | 2.1.14 | Apache-2.0 |
+| SQLitePCLRaw.provider.e_sqlite3 | 3.0.5 | Apache-2.0 |
+| SQLitePCLRaw.provider.internal | 3.0.5 | Apache-2.0 |
 | Serilog | 4.4.2 | Apache-2.0 |
 | Serilog.AspNetCore | 11.0.1 | Apache-2.0 |
 | Serilog.Enrichers.Environment | 3.0.1 | Apache-2.0 |
@@ -150,11 +150,11 @@ Generated automatically on 2026-12-28
 | SmtpServer | 11.1.0 | LICENSE |
 | String.Similarity | 3.0.0 |  |
 | System.AppContext | 4.3.0 | MS-EULA |
-| System.Buffers | 4.5.1 | MIT |
+| System.Buffers | 4.6.1 | MIT |
 | System.CodeDom | 6.0.0 | MIT |
 | System.Collections | 4.3.0 | MS-EULA |
 | System.Collections.Concurrent | 4.3.0 | MS-EULA |
-| System.Collections.Immutable | 11.0.1 | MIT |
+| System.Collections.Immutable | 9.0.0 | MIT |
 | System.Collections.NonGeneric | 4.3.0 | MS-EULA |
 | System.Collections.Specialized | 4.3.0 | MS-EULA |
 | System.ComponentModel | 4.3.0 | MS-EULA |
@@ -175,7 +175,7 @@ Generated automatically on 2026-12-28
 | System.Diagnostics.Tools | 4.3.0 | MS-EULA |
 | System.Diagnostics.Tracing | 4.3.0 | MS-EULA |
 | System.Dynamic.Runtime | 4.3.0 | MS-EULA |
-| System.Formats.Asn1 | 10.0.0 | MIT |
+| System.Formats.Asn1 | 10.0.16 | MIT |
 | System.Globalization | 4.3.0 | MS-EULA |
 | System.Globalization.Calendars | 4.3.0 | MS-EULA |
 | System.Globalization.Extensions | 4.3.0 | MS-EULA |
@@ -185,18 +185,18 @@ Generated automatically on 2026-12-28
 | System.IO.FileSystem | 4.3.0 | MS-EULA |
 | System.IO.FileSystem.Primitives | 4.3.0 | MS-EULA |
 | System.IO.Packaging | 8.0.1 | MIT |
-| System.IO.Pipelines | 10.0.16 | MIT |
+| System.IO.Pipelines | 9.0.0 | MIT |
 | System.IO.UnmanagedMemoryStream | 4.3.0 | MS-EULA |
-| System.IdentityModel.Tokens.Jwt | 8.19.2 | MIT |
+| System.IdentityModel.Tokens.Jwt | 8.26.0 | MIT |
 | System.Linq | 4.3.0 | MS-EULA |
 | System.Linq.Expressions | 4.3.0 | MS-EULA |
 | System.Management | 6.0.1 | MIT |
-| System.Memory | 4.5.4 | MIT |
+| System.Memory | 4.6.3 | MIT |
 | System.Net.Http | 4.3.0 | MS-EULA |
 | System.Net.Primitives | 4.3.0 | MS-EULA |
 | System.Net.ServerSentEvents | 10.0.16 | MIT |
 | System.Net.Sockets | 4.3.0 | MS-EULA |
-| System.Numerics.Vectors | 4.5.0 | MIT |
+| System.Numerics.Vectors | 4.6.1 | MIT |
 | System.ObjectModel | 4.3.0 | MS-EULA |
 | System.Reflection | 4.3.0 | MS-EULA |
 | System.Reflection.Emit | 4.3.0 | MS-EULA |
@@ -208,7 +208,7 @@ Generated automatically on 2026-12-28
 | System.Reflection.TypeExtensions | 4.3.0 | MS-EULA |
 | System.Resources.ResourceManager | 4.3.0 | MS-EULA |
 | System.Runtime | 4.3.0 | MS-EULA |
-| System.Runtime.CompilerServices.Unsafe | 4.5.3 | MIT |
+| System.Runtime.CompilerServices.Unsafe | 6.1.2 | MIT |
 | System.Runtime.Extensions | 4.3.0 | MS-EULA |
 | System.Runtime.Handles | 4.3.0 | MS-EULA |
 | System.Runtime.InteropServices | 4.3.0 | MS-EULA |
@@ -233,13 +233,13 @@ Generated automatically on 2026-12-28
 | System.Text.Encoding | 4.3.0 | MS-EULA |
 | System.Text.Encoding.CodePages | 8.0.0 | MIT |
 | System.Text.Encoding.Extensions | 4.3.0 | MS-EULA |
-| System.Text.Encodings.Web | 8.0.0 | MIT |
-| System.Text.Json | 8.0.5 | MIT |
+| System.Text.Encodings.Web | 9.0.0 | MIT |
+| System.Text.Json | 9.0.0 | MIT |
 | System.Text.RegularExpressions | 4.3.0 | MS-EULA |
 | System.Threading | 4.3.0 | MS-EULA |
 | System.Threading.Channels | 8.0.0 | MIT |
 | System.Threading.Tasks | 4.3.0 | MS-EULA |
-| System.Threading.Tasks.Extensions | 4.3.0 | MS-EULA |
+| System.Threading.Tasks.Extensions | 4.6.3 | MIT |
 | System.Threading.Thread | 4.3.0 | MS-EULA |
 | System.Threading.Timer | 4.3.0 | MS-EULA |
 | System.ValueTuple | 4.6.2 | MIT |
@@ -250,8 +250,12 @@ Generated automatically on 2026-12-28
 | runtime.native.System | 4.3.0 | MS-EULA |
 | runtime.native.System.IO.Compression | 4.3.0 | MS-EULA |
 | runtime.native.System.Net.Http | 4.3.0 | MS-EULA |
+| runtime.native.System.Security.Cryptography | 4.0.0 | MS-EULA |
 | runtime.native.System.Security.Cryptography.Apple | 4.3.0 | MS-EULA |
 | runtime.native.System.Security.Cryptography.OpenSsl | 4.3.0 | MS-EULA |
 | xRetry | 1.9.0 | MIT |
 | xunit | 2.9.3 | Apache-2.0 |
+| xunit.abstractions | 2.0.3 |  |
+| xunit.assert | 2.9.3 | Apache-2.0 |
+| xunit.extensibility.core | 2.9.3 | Apache-2.0 |
 | xunit.runner.visualstudio | 4.0.2 | Apache-2.0 |
