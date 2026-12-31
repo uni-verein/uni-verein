@@ -15,19 +15,19 @@ namespace UniVerein.DAL.Data;
 internal class AppDbContext : DbContext
 {
     private readonly TimeProvider _timeProvider;
-    private readonly ITenantProvider? _tenantProvider;
+    private readonly ITenantContext? _tenantContext;
 
-    public AppDbContext(DbContextOptions<AppDbContext> o, TimeProvider timeProvider, ITenantProvider? tenantProvider = null) : base(o)
+    public AppDbContext(DbContextOptions<AppDbContext> o, TimeProvider timeProvider, ITenantContext? tenantContext = null) : base(o)
     {
         _timeProvider = timeProvider;
-        _tenantProvider = tenantProvider;
+        _tenantContext = tenantContext;
     }
 
     public bool SuppressAutoTimestamps { get; set; }
 
     public DateTimeOffset UtcNow => _timeProvider.GetUtcNow();
 
-    public Guid CurrentTenantId => _tenantProvider?.TenantId ?? TenantEntity.DefaultId;
+    public Guid CurrentTenantId => _tenantContext?.TenantId ?? TenantEntity.DefaultId;
 
     internal DbSet<TenantEntity> Tenants => Set<TenantEntity>();
 

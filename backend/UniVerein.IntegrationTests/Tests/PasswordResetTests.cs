@@ -244,7 +244,7 @@ public class PasswordResetTests : IntegrationTestBase
         // Arrange
         await SeedMailAndBaseUrlAsync();
         await CreateUserAsync();
-        using WebApplicationFactory<Startup> slow = Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+        using WebApplicationFactory<Program> slow = Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [AccountTokenOptions.PasswordResetMinimumResponseKey] = "500"
@@ -285,7 +285,7 @@ public class PasswordResetTests : IntegrationTestBase
         // Arrange
         await SeedMailAndBaseUrlAsync();
         await CreateUserAsync();
-        using WebApplicationFactory<Startup> limited = Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+        using WebApplicationFactory<Program> limited = Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [AccountTokenOptions.PasswordResetMailIntervalKey] = "600"
@@ -308,7 +308,7 @@ public class PasswordResetTests : IntegrationTestBase
         // Arrange
         await SeedMailAndBaseUrlAsync();
         await CreateUserAsync();
-        using WebApplicationFactory<Startup> limited = Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+        using WebApplicationFactory<Program> limited = Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["RateLimiting:PasswordReset:PermitLimit"] = "2"
@@ -452,7 +452,7 @@ public class PasswordResetTests : IntegrationTestBase
         // Arrange
         await SeedMailAndBaseUrlAsync();
         await CreateUserAsync();
-        using WebApplicationFactory<Startup> shortLived = Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+        using WebApplicationFactory<Program> shortLived = Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [AccountTokenOptions.PasswordResetLifetimeKey] = "0.02"
@@ -612,7 +612,7 @@ public class PasswordResetTests : IntegrationTestBase
             });
             await db.SaveChangesAsync();
         });
-        using WebApplicationFactory<Startup> managed = Factory.WithEdition(Edition.MANAGED, hosts);
+        using WebApplicationFactory<Program> managed = Factory.WithEdition(Edition.MANAGED, hosts);
         HttpClient other = managed.CreateClient();
         other.DefaultRequestHeaders.Host = "b.example.test";
         HttpClient own = managed.CreateClient();
@@ -637,7 +637,7 @@ public class PasswordResetTests : IntegrationTestBase
         await CreateUserAsync();
         TestTenantHosts hosts = new();
         hosts.Add("club.example.test", TenantEntity.DefaultId);
-        using WebApplicationFactory<Startup> managed = Factory.WithEdition(Edition.MANAGED, hosts);
+        using WebApplicationFactory<Program> managed = Factory.WithEdition(Edition.MANAGED, hosts);
         HttpClient client = managed.CreateClient();
         client.DefaultRequestHeaders.Host = "club.example.test";
 

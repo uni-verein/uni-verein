@@ -57,11 +57,40 @@ public class DataProtectionKeyRingTests : IntegrationTestBase
         // Arrange
         UserEntity user = await CreateUserAsync();
         string token = await GetService<UserManager<UserEntity>>().GeneratePasswordResetTokenAsync(user);
-        using WebApplicationFactory<Startup> restarted = Factory.WithWebHostBuilder(_ => { });
+        using WebApplicationFactory<Program> restarted = Factory.WithWebHostBuilder(_ => { });
 
         // Act
         bool valid;
         using (IServiceScope scope = restarted.Services.CreateScope())
+        {
+            UserManager<UserEntity> users = scope.ServiceProvider.GetRequiredService<UserManager<UserEntity>>();
+            UserEntity? found = await users.FindByIdAsync(user.Id.ToString());
+            valid = await users.VerifyUserTokenAsync(found!, PasswordResetTokenProvider.ProviderName, "ResetPassword", token);
+        }
+
+        // Assert
+        valid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Token_IsStillValidWithKeysStoredBeforeTheCoreWasMovedOutOfTheHost()
+    {
+        // Arrange
+        UserEntity user = await CreateUserAsync();
+        string token = await GetService<UserManager<UserEntity>>().GeneratePasswordResetTokenAsync(user);
+        await WithDbContext(async db =>
+        {
+            foreach (DataProtectionKeyEntity key in await db.DataProtectionKeys.ToListAsync())
+                key.Xml = key.Xml.Replace("PlatformKeyXmlDecryptor, UniVerein.Core,", "PlatformKeyXmlDecryptor, UniVerein.Api,");
+            await db.SaveChangesAsync();
+        });
+        await WithDbContext(async db =>
+            (await db.DataProtectionKeys.ToListAsync()).ShouldAllBe(x => x.Xml.Contains("PlatformKeyXmlDecryptor, UniVerein.Api,")));
+        using WebApplicationFactory<Program> updated = Factory.WithWebHostBuilder(_ => { });
+
+        // Act
+        bool valid;
+        using (IServiceScope scope = updated.Services.CreateScope())
         {
             UserManager<UserEntity> users = scope.ServiceProvider.GetRequiredService<UserManager<UserEntity>>();
             UserEntity? found = await users.FindByIdAsync(user.Id.ToString());
@@ -78,7 +107,7 @@ public class DataProtectionKeyRingTests : IntegrationTestBase
         // Arrange
         UserEntity user = await CreateUserAsync();
         string token = await GetService<UserManager<UserEntity>>().GeneratePasswordResetTokenAsync(user);
-        using WebApplicationFactory<Startup> otherKey = Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+        using WebApplicationFactory<Program> otherKey = Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["CRYPTO_KEY"] = Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 7)).ToArray())

@@ -278,7 +278,7 @@ public class UserInvitationTests : IntegrationTestBase
 
         // Act
         (UserResult created, _, _) = await InviteAndReadMailAsync(admin);
-        string html = _inbox.Messages.Single().HtmlBody;
+        string html = _inbox.Messages.Single().HtmlBody.ShouldNotBeNull();
 
         // Assert
         created.Username.ShouldStartWith(UserAccountService.PlaceholderUserNamePrefix);
@@ -426,7 +426,7 @@ public class UserInvitationTests : IntegrationTestBase
         TestTenantHosts hosts = new();
         hosts.Add("a.example.test", TenantEntity.DefaultId);
         hosts.Add("b.example.test", await CreateTenantAsync());
-        using WebApplicationFactory<Startup> managed = Factory.WithEdition(Edition.MANAGED, hosts);
+        using WebApplicationFactory<Program> managed = Factory.WithEdition(Edition.MANAGED, hosts);
         HttpClient other = managed.CreateClient();
         other.DefaultRequestHeaders.Host = "b.example.test";
         HttpClient own = managed.CreateClient();
@@ -664,7 +664,7 @@ public class UserInvitationTests : IntegrationTestBase
     public async Task Accept_OwnRateLimit_AnswersTooManyRequests()
     {
         // Arrange
-        using WebApplicationFactory<Startup> limited = Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+        using WebApplicationFactory<Program> limited = Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?> { ["RateLimiting:PasswordReset:PermitLimit"] = "2" })));
         HttpClient client = limited.CreateClient();
 

@@ -209,7 +209,7 @@ public class NewDeviceLoginNotificationTests : IntegrationTestBase
         const string host = "club.example.test";
         TestTenantHosts hosts = new();
         hosts.Add(host, TenantEntity.DefaultId);
-        await using WebApplicationFactory<Startup> managed = Factory.WithEdition(Edition.MANAGED, hosts);
+        await using WebApplicationFactory<Program> managed = Factory.WithEdition(Edition.MANAGED, hosts);
         HttpClient ManagedClient()
         {
             HttpClient client = managed.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });

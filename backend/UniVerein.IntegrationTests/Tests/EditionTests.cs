@@ -113,7 +113,7 @@ public class EditionTests : IntegrationTestBase
     public void TheHost_WithEditionManagedInTheConfiguration_DoesNotStart()
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = Factory.WithWebHostBuilder(builder =>
+        using WebApplicationFactory<Program> factory = Factory.WithWebHostBuilder(builder =>
             builder.UseSetting(EditionInfo.ConfigKey, nameof(Edition.MANAGED)));
 
         // Act
@@ -197,7 +197,7 @@ public class EditionTests : IntegrationTestBase
     public async Task TwoFactor_IsAvailableOutsideTheDemo(Edition edition)
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = CreateFactory(edition);
+        using WebApplicationFactory<Program> factory = CreateFactory(edition);
 
         // Act
         HttpResponseMessage response = await CreateAdminClient(factory).PostAsync("/users/account/2fa/setup", null);
@@ -228,7 +228,7 @@ public class EditionTests : IntegrationTestBase
     {
         // Arrange
         await CreateWebPageConfigAsync();
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.DEMO);
+        using WebApplicationFactory<Program> factory = CreateFactory(Edition.DEMO);
 
         // Act
         WebPageConfigResult? config = await factory.CreateClient().GetFromJsonAsync<WebPageConfigResult>("/web-page-config");
@@ -245,7 +245,7 @@ public class EditionTests : IntegrationTestBase
     public async Task Demo_AnswersTheBackupWithForbiddenAndTheDemoErrorCode(string url)
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.DEMO);
+        using WebApplicationFactory<Program> factory = CreateFactory(Edition.DEMO);
 
         // Act
         HttpResponseMessage response = await CreateAdminClient(factory).GetAsync(url);
@@ -261,7 +261,7 @@ public class EditionTests : IntegrationTestBase
     public async Task Demo_AnswersTwoFactorWithForbiddenAndTheDemoErrorCode()
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.DEMO);
+        using WebApplicationFactory<Program> factory = CreateFactory(Edition.DEMO);
 
         // Act
         HttpResponseMessage response = await CreateAdminClient(factory).PostAsync("/users/account/2fa/setup", null);
@@ -280,7 +280,7 @@ public class EditionTests : IntegrationTestBase
     public async Task Managed_DoesNotMapTheBackupEndpoints(string method, string url)
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.MANAGED);
+        using WebApplicationFactory<Program> factory = CreateFactory(Edition.MANAGED);
         HttpClient client = CreateAdminClient(factory);
         using HttpRequestMessage request = new(new HttpMethod(method), url);
         if (method == "POST")
@@ -302,7 +302,7 @@ public class EditionTests : IntegrationTestBase
     {
         // Arrange
         await CreateWebPageConfigAsync();
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.MANAGED);
+        using WebApplicationFactory<Program> factory = CreateFactory(Edition.MANAGED);
 
         // Act
         WebPageConfigResult? config = await factory.CreateClient().GetFromJsonAsync<WebPageConfigResult>("/web-page-config");
@@ -317,7 +317,7 @@ public class EditionTests : IntegrationTestBase
     public async Task Managed_AnswersTheVersionCheckNotificationWithNotFound()
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.MANAGED);
+        using WebApplicationFactory<Program> factory = CreateFactory(Edition.MANAGED);
 
         // Act
         HttpResponseMessage response = await CreateAdminClient(factory).GetAsync("/notifications/firmware-update");
@@ -330,7 +330,7 @@ public class EditionTests : IntegrationTestBase
     public async Task Managed_StillServesTheOtherEndpoints()
     {
         // Arrange
-        using WebApplicationFactory<Startup> factory = CreateFactory(Edition.MANAGED);
+        using WebApplicationFactory<Program> factory = CreateFactory(Edition.MANAGED);
 
         // Act
         HttpResponseMessage response = await CreateAdminClient(factory).GetAsync("/notifications/unread-count");
@@ -349,14 +349,14 @@ public class EditionTests : IntegrationTestBase
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
-    private WebApplicationFactory<Startup> CreateFactory(Edition edition)
+    private WebApplicationFactory<Program> CreateFactory(Edition edition)
     {
         return edition == Edition.MANAGED
             ? Factory.WithEdition(edition)
             : Factory.WithWebHostBuilder(builder => builder.UseSetting(EditionInfo.ConfigKey, edition.ToString()));
     }
 
-    private HttpClient CreateAdminClient(WebApplicationFactory<Startup> factory)
+    private HttpClient CreateAdminClient(WebApplicationFactory<Program> factory)
     {
         IConfiguration configuration = factory.Services.GetRequiredService<IConfiguration>();
         return factory.CreateClient(new WebApplicationFactoryClientOptions

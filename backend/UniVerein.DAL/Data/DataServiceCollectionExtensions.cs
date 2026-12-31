@@ -11,8 +11,8 @@ public static class DataServiceCollectionExtensions
     public static IServiceCollection AddUniVereinData(this IServiceCollection services, Action<DbContextOptionsBuilder>? configureDatabase)
     {
         services.TryAddScoped<ITenantConnectionInitializer, NoOpTenantConnectionInitializer>();
-        services.AddScoped(sp => new TenantConnectionInterceptor(
-            sp.GetRequiredService<ITenantConnectionInitializer>(), sp.GetService<ITenantProvider>()));
+        services.TryAddScoped(sp => new TenantConnectionInterceptor(
+            sp.GetRequiredService<ITenantConnectionInitializer>(), sp.GetService<ITenantContext>()));
 
         if (configureDatabase != null)
         {
@@ -23,10 +23,10 @@ public static class DataServiceCollectionExtensions
             });
         }
 
-        services.AddScoped(sp => new TenantRepository(sp.GetRequiredService<AppDbContext>()));
-        services.AddScoped(sp => new GlobalRepository(sp.GetRequiredService<AppDbContext>()));
-        services.AddScoped(sp => new DatabaseAdministration(sp.GetRequiredService<AppDbContext>()));
-        services.AddScoped(sp => new UserStore(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDataProtector>()));
+        services.TryAddScoped(sp => new TenantRepository(sp.GetRequiredService<AppDbContext>()));
+        services.TryAddScoped(sp => new GlobalRepository(sp.GetRequiredService<AppDbContext>()));
+        services.TryAddScoped(sp => new DatabaseAdministration(sp.GetRequiredService<AppDbContext>()));
+        services.TryAddScoped(sp => new UserStore(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IUserDataProtector>()));
         return services;
     }
 }

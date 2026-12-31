@@ -2,7 +2,7 @@ using UniVerein.DAL.Data;
 
 namespace UniVerein.IntegrationTests.Infrastructure;
 
-internal class FixedTenant : ITenantProvider
+internal class FixedTenant : ITenantContext
 {
     public FixedTenant(Guid tenantId)
     {

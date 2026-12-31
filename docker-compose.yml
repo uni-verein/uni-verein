@@ -39,7 +39,7 @@ services:
       # hammer /self-enrollment and /auth/login from a single shared IP far more than any real visitor
       # would (nearly every Playwright spec logs in at least once) - raise the limits here so the
       # Playwright suite doesn't trip its own rate limiter. Production uses docker-compose-prod*.yml
-      # instead, which keeps the tighter built-in defaults (see Startup.cs).
+      # instead, which keeps the tighter built-in defaults (see UniVerein.Core/Hosting).
       RateLimiting__SelfEnrollment__PermitLimit: "50"
       RateLimiting__SelfEnrollment__ReadPermitLimit: "200"
       RateLimiting__SelfEnrollment__ConfirmPermitLimit: "50"

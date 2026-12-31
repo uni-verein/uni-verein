@@ -26,7 +26,12 @@
     </ItemGroup>
 
     <ItemGroup>
+      <ProjectReference Include="..\UniVerein.Abstractions\UniVerein.Abstractions.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
       <InternalsVisibleTo Include="UniVerein.IntegrationTests" />
+      <InternalsVisibleTo Include="UniVerein.Testing" />
     </ItemGroup>
 
     <ItemGroup>

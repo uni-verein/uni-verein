@@ -1254,7 +1254,16 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
+      "univerein.abstractions": {
+        "type": "Project"
+      },
       "univerein.api": {
+        "type": "Project",
+        "dependencies": {
+          "UniVerein.Core": "[1.0.0, )"
+        }
+      },
+      "univerein.core": {
         "type": "Project",
         "dependencies": {
           "ClosedXML": "[0.105.1, )",
@@ -1278,6 +1287,7 @@
           "System.IdentityModel.Tokens.Jwt": "[8.26.0, )",
           "System.Security.Cryptography.Pkcs": "[10.0.16, )",
           "System.Text.Json": "[11.0.1, )",
+          "UniVerein.Abstractions": "[1.0.0, )",
           "UniVerein.DAL": "[1.0.0, )"
         }
       },
@@ -1289,7 +1299,22 @@
           "Microsoft.EntityFrameworkCore.Design": "[10.0.16, )",
           "Microsoft.Extensions.Caching.Memory": "[10.0.16, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
-          "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )"
+          "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
+          "UniVerein.Abstractions": "[1.0.0, )"
+        }
+      },
+      "univerein.testing": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.AspNetCore.Mvc.Testing": "[10.0.16, )",
+          "Microsoft.AspNetCore.SignalR.Client": "[10.0.16, )",
+          "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.16, )",
+          "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
+          "Shouldly": "[4.3.0, )",
+          "System.IdentityModel.Tokens.Jwt": "[8.26.0, )",
+          "UniVerein.Core": "[1.0.0, )",
+          "xunit.assert": "[2.9.3, )",
+          "xunit.extensibility.core": "[2.9.3, )"
         }
       }
     }

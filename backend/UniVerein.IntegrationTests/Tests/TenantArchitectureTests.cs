@@ -16,9 +16,11 @@ namespace UniVerein.IntegrationTests.Tests;
 
 public class TenantArchitectureTests : IntegrationTestBase
 {
-    private static readonly Assembly ApiAssembly = typeof(Startup).Assembly;
+    private static readonly Assembly HostAssembly = typeof(Program).Assembly;
+    private static readonly Assembly CoreAssembly = typeof(TenantContext).Assembly;
+    private static readonly Assembly AbstractionsAssembly = typeof(ITenantContext).Assembly;
     private static readonly Assembly DalAssembly = typeof(AppDbContext).Assembly;
-    private static readonly Type[] TenantStateTypes = [typeof(TenantContext), typeof(ITenantProvider), typeof(TenantRepository)];
+    private static readonly Type[] TenantStateTypes = [typeof(TenantContext), typeof(ITenantContext), typeof(TenantRepository)];
 
     public TenantArchitectureTests(UniVereinWebApplicationFactory factory) : base(factory)
     {
@@ -28,11 +30,11 @@ public class TenantArchitectureTests : IntegrationTestBase
     public void TheApiAssembly_NeverTouchesTheDbContextDirectly()
     {
         // Act
-        TestResult result = Types.InAssembly(ApiAssembly)
+        TestResult result = Types.InAssemblies([HostAssembly, CoreAssembly, AbstractionsAssembly])
             .That().DoNotResideInNamespace("UniVerein.Api.Migrations")
             .ShouldNot().HaveDependencyOn(typeof(AppDbContext).FullName!)
             .GetResult();
-        int usersOfTheRepository = Types.InAssembly(ApiAssembly).That().HaveDependencyOn(typeof(TenantRepository).FullName!).GetTypes().Count();
+        int usersOfTheRepository = Types.InAssembly(CoreAssembly).That().HaveDependencyOn(typeof(TenantRepository).FullName!).GetTypes().Count();
 
         // Assert
         result.FailingTypeNames.ShouldBeNull();
@@ -49,7 +51,7 @@ public class TenantArchitectureTests : IntegrationTestBase
             .ShouldBeTrue("The scanner must recognise a creation of the DbContext.");
 
         // Act
-        foreach (Assembly assembly in new[] { ApiAssembly, DalAssembly })
+        foreach (Assembly assembly in new[] { HostAssembly, CoreAssembly, AbstractionsAssembly, DalAssembly })
             foreach (Type type in assembly.GetTypes().Where(t => !allowed.Contains(t.Name) && t.Namespace?.Contains("Migrations") != true))
                 foreach (MethodBase method in type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
                              .OfType<MethodBase>())
@@ -64,9 +66,9 @@ public class TenantArchitectureTests : IntegrationTestBase
     public void ControllersAndServices_NeverReadTheTenantContextDirectly()
     {
         // Act
-        TestResult result = Types.InAssembly(ApiAssembly)
+        TestResult result = Types.InAssembly(CoreAssembly)
             .That().ResideInNamespace("UniVerein.Api.Controllers")
-            .ShouldNot().HaveDependencyOnAny(typeof(TenantContext).FullName!, typeof(ITenantProvider).FullName!)
+            .ShouldNot().HaveDependencyOnAny(typeof(TenantContext).FullName!, typeof(ITenantContext).FullName!)
             .GetResult();
 
         // Assert
@@ -78,7 +80,7 @@ public class TenantArchitectureTests : IntegrationTestBase
     {
         // Act
         List<string> fields = [];
-        foreach (Assembly assembly in new[] { ApiAssembly, DalAssembly })
+        foreach (Assembly assembly in new[] { HostAssembly, CoreAssembly, AbstractionsAssembly, DalAssembly })
             foreach (Type type in assembly.GetTypes().Where(t => !IsCompilerGenerated(t)))
                 foreach (FieldInfo field in type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
                 {
@@ -101,7 +103,7 @@ public class TenantArchitectureTests : IntegrationTestBase
     public void TheTenantContext_IsOnlyReachableThroughScopedServices()
     {
         // Arrange
-        using Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Startup> strict = Factory.WithWebHostBuilder(builder =>
+        using Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> strict = Factory.WithWebHostBuilder(builder =>
             builder.UseDefaultServiceProvider(options =>
             {
                 options.ValidateScopes = true;

@@ -241,7 +241,7 @@ public class SetupControllerTests : IntegrationTestBase
     private HttpClient CreateSetupClient(string token, Dictionary<string, string?>? overrides = null)
     {
         Dictionary<string, string?> settings = new(overrides ?? []) { ["Setup:Token"] = token };
-        WebApplicationFactory<Startup> setupFactory = Factory.WithWebHostBuilder(builder =>
+        WebApplicationFactory<Program> setupFactory = Factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) =>
             {

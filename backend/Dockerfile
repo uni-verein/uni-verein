@@ -2,6 +2,8 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 COPY ["UniVerein.Api/UniVerein.Api.csproj", "UniVerein.Api/"]
+COPY ["UniVerein.Abstractions/UniVerein.Abstractions.csproj", "UniVerein.Abstractions/"]
+COPY ["UniVerein.Core/UniVerein.Core.csproj", "UniVerein.Core/"]
 COPY ["UniVerein.DAL/UniVerein.DAL.csproj", "UniVerein.DAL/"]
 
 RUN dotnet restore "UniVerein.Api/UniVerein.Api.csproj"

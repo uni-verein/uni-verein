@@ -34,7 +34,7 @@ public class FirstAdminInvitationTests : IntegrationTestBase
     private Guid _tenantA;
     private Guid _tenantB;
     private CapturingMailSender _mails = null!;
-    private WebApplicationFactory<Startup> _managed = null!;
+    private WebApplicationFactory<Program> _managed = null!;
 
     public FirstAdminInvitationTests(UniVereinWebApplicationFactory factory) : base(factory)
     {
@@ -249,7 +249,7 @@ public class FirstAdminInvitationTests : IntegrationTestBase
         MappedRoutes(Factory).ShouldContain(r => r.StartsWith("setup/status", StringComparison.OrdinalIgnoreCase));
     }
 
-    private static List<string> MappedRoutes(WebApplicationFactory<Startup> factory)
+    private static List<string> MappedRoutes(WebApplicationFactory<Program> factory)
     {
         return factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
